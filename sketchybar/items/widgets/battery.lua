@@ -6,13 +6,13 @@ local battery = sbar.add("item", "widgets.battery", {
     position = "right",
     icon = {
         font = {
-            style = settings.font.style_map["Regular"],
+            family = settings.font.numbers,
             size = 19.0
         }
     },
     label = {
         font = {
-            family = settings.font.numbers
+            family = settings.font.numbers,
         }
     },
     update_freq = 180,
