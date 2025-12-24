@@ -12,16 +12,16 @@ local cal = sbar.add("item", {
         color = colors.white,
         padding_left = 8,
         font = {
-            size = 22.0
+            size = 22.0,
+            style = settings.font.style_map["Regular"],
+
         }
     },
     label = {
         color = colors.white,
         padding_right = 8,
-        width = 80,
         align = "right",
         font = {
-            family = settings.icons
         }
     },
     position = "right",
@@ -53,6 +53,6 @@ sbar.add("item", {
 cal:subscribe({"forced", "routine", "system_woke"}, function(env)
     cal:set({
         icon = "",
-        label = os.date("%m/%d %H:%M")
+        label = os.date("%d %B %H:%M")
     })
 end)
