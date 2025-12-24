@@ -14,6 +14,7 @@ enable-normalization-opposite-orientation-for-nested-containers = false
 #default-root-container-layout = 'accordion'
 default-root-container-orientation = 'auto'
 automatically-unhide-macos-hidden-apps = true
+accordion-padding = 0
 
 [gaps]
     inner.horizontal = 20
@@ -186,8 +187,11 @@ automatically-unhide-macos-hidden-apps = true
     alt-esc = 'mode service'
     alt-cmd-ctrl-space = 'layout h_tiles h_accordion'
     alt-cmd-ctrl-shift-space = 'layout v_tiles v_accordion'
-
+    alt-cmd-ctrl-enter = 'layout tiling floating'
+    alt-cmd-ctrl-shift-enter = 'fullscreen'
     cmd-m = []  
+
+    alt-cmd-ctrl-shift-esc = ['reload-config', 'exec-and-forget sketchybar reload']
 
 
 
