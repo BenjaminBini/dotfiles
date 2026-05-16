@@ -91,16 +91,6 @@ bbr() {
     brew uninstall "$@"
 }
 
-# Claude
-claude() {
-    if [ "$1" = "--yolo" ] || [ "$1" = "-y" ]; then
-        shift
-        /opt/homebrew/bin/claude --dangerously-skip-permissions "$@"
-    else
-        /opt/homebrew/bin/claude "$@"
-    fi
-}
-
 # Chatgpt
 alias g="glowgpt"
 
