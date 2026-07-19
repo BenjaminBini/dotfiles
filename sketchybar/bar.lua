@@ -11,5 +11,10 @@ sbar.bar({
     -- padding_bottom = settings.bar.padding.y,
     sticky = true,
     position = "bottom",
-    shadow = false
+    shadow = false,
+    margin = 0,
+    y_offset = 0,
+    corner_radius = 0,
+    border_width = 0,
+    blur_radius = 0
 })

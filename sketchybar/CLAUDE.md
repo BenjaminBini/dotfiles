@@ -14,7 +14,7 @@ integration), media controls, and various system indicators.
 
 ```bash
 make -C helpers/                    # Build all C helper programs
-make -C helpers/helpers.event_providers/    # Build CPU and network monitoring binaries
+make -C helpers/event_providers/    # Build CPU and network monitoring binaries
 sketchybar --reload                 # Reload configuration after changes
 ```
 
@@ -56,8 +56,8 @@ The configuration uses a modular Lua architecture with clear separation of conce
 
 Performance-critical system monitoring uses compiled C programs:
 
-- **helpers/helpers.event_providers/cpu_load/**: CPU usage monitoring
-- **helpers/helpers.event_providers/network_load/**: Network traffic monitoring
+- **helpers/event_providers/cpu_load/**: CPU usage monitoring
+- **helpers/event_providers/network_load/**: Network traffic monitoring
 - **helpers/menus/**: Menu interaction handling
 
 All C programs compile to `bin/` directories and are automatically built by the Lua initialization.

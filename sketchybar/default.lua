@@ -30,14 +30,13 @@ sbar.default({
         padding_right = 12
     },
     background = {
+        drawing = false,
         height = settings.items.height,
         corner_radius = settings.items.corner_radius,
-        border_width = 2,
-        border_color = colors.bg2,
+        border_width = 0,
         image = {
             corner_radius = settings.items.corner_radius,
-            border_color = colors.grey,
-            border_width = 1
+            border_width = 0
         }
     },
     popup = {

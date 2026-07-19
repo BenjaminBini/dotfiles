@@ -66,8 +66,7 @@ local wifi = sbar.add("item", "widgets.wifi.padding", {
 -- Background around the item
 local wifi_bracket = sbar.add("bracket", "widgets.wifi.bracket", { wifi.name, wifi_up.name, wifi_down.name }, {
     background = {
-        color = colors.bg1,
-        border_color = colors.rainbow[#colors.rainbow - 4],
+        drawing = false,
         border_width = 0
     },
     popup = {

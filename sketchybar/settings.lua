@@ -20,7 +20,7 @@ return {
             x = 10,
             y = 0
         },
-        background = colors.bar.bg
+        background = colors.black
     },
     items = {
         height = 26,
@@ -40,13 +40,15 @@ return {
         colors = {
             background = colors.bg1
         },
-        corner_radius = 6
+        corner_radius = 0
     },
 
     workspace = {
-        focus_bg_height = 62,
-        unfocus_bg_height = 10,
-        bg_y_offset = 18
+        panel_height = 24,
+        panel_y_offset = 0,
+        item_padding_right = 4,
+        icon_padding = 8,
+        corner_radius = 0
     },
 
     icons = "sketchybar-app-font:Regular:16.0", -- alternatively available: NerdFont

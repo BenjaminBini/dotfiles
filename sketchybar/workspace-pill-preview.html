@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workspace Pill Preview</title>
+  <style>
+    :root {
+      --bg: #10151c;
+      --panel: #171c24;
+      --panel-2: #202632;
+      --muted: #8d98a7;
+      --text: #eef2f7;
+      --line: rgba(255, 255, 255, 0.08);
+      --active: #13161d;
+      --inactive: #2b3340;
+      --empty: #242b35;
+      --purple: #d335d6;
+      --green: #35d56a;
+      --dark: #121212;
+      --red: #ff2b2b;
+      --gold: #e8b72b;
+      --alert: #ff7a2b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "SF Pro Display", "Inter", sans-serif;
+      background:
+        radial-gradient(circle at top, rgba(34, 161, 191, 0.15), transparent 35%),
+        linear-gradient(180deg, #0f141a 0%, #0b1015 100%);
+      color: var(--text);
+    }
+
+    .page {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 40px 28px 80px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 34px;
+      letter-spacing: -0.04em;
+    }
+
+    .intro {
+      margin: 0 0 28px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01));
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(16px);
+    }
+
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      letter-spacing: -0.03em;
+    }
+
+    .card p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .preview {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      min-height: 112px;
+      display: flex;
+      align-items: center;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .legend {
+      display: grid;
+      gap: 8px;
+    }
+
+    .legend-item {
+      display: grid;
+      grid-template-columns: 74px 1fr;
+      gap: 10px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend-item strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .pill {
+      position: relative;
+      min-width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 19px;
+      letter-spacing: -0.03em;
+      background: var(--inactive);
+      overflow: hidden;
+    }
+
+    .pill.empty {
+      color: rgba(255, 255, 255, 0.42);
+      background: var(--empty);
+    }
+
+    .pill.active {
+      background: var(--active);
+    }
+
+    .pill.alert {
+      box-shadow: 0 0 0 1px rgba(255, 122, 43, 0.35), 0 0 24px rgba(255, 122, 43, 0.12);
+    }
+
+    .pill::before,
+    .pill::after {
+      content: "";
+      position: absolute;
+      display: block;
+    }
+
+    .m { --accent: var(--purple); }
+    .s { --accent: var(--green); }
+    .t { --accent: var(--dark); }
+    .v { --accent: var(--red); }
+    .w { --accent: var(--gold); }
+
+    .editorial::before {
+      inset: 8px auto 8px 8px;
+      width: 5px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .rail::before {
+      inset: 0 auto 0 0;
+      width: 6px;
+      border-radius: 14px 0 0 14px;
+      background: var(--accent);
+    }
+
+    .inset::before {
+      inset: 7px auto 7px 7px;
+      width: 4px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .monolith::before {
+      inset: 0 auto 0 0;
+      width: 8px;
+      background: var(--accent);
+    }
+
+    .traffic::before {
+      inset: 9px auto 9px 8px;
+      width: 7px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .terminal {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .terminal::before {
+      inset: 6px auto 6px 7px;
+      width: 3px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .stacked::before {
+      inset: 4px auto 4px 6px;
+      width: 5px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .soft::before {
+      inset: 8px auto 8px 8px;
+      width: 4px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 65%, transparent);
+    }
+
+    .focused-fill {
+      background: color-mix(in srgb, var(--accent) 18%, #171c24);
+    }
+
+    .outline {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .faint::before {
+      opacity: 0.35;
+    }
+
+    .tiny::before {
+      width: 2px;
+    }
+
+    .wide::before {
+      width: 8px;
+    }
+
+    .empty.editorial::before,
+    .empty.inset::before,
+    .empty.soft::before,
+    .empty.terminal::before {
+      opacity: 0;
+    }
+
+    .empty.traffic::before {
+      width: 4px;
+      opacity: 0.42;
+    }
+
+    .empty.rail::before,
+    .empty.monolith::before,
+    .empty.stacked::before {
+      opacity: 0.28;
+    }
+
+    .alert::after {
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 0 0 1px rgba(255, 122, 43, 0.55);
+    }
+
+    .section-tag {
+      display: inline-block;
+      margin-bottom: 10px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>Workspace Pill Design Proposals</h1>
+    <p class="intro">Each card shows the same four states: active, inactive with windows, inactive empty, and urgent.</p>
+
+    <section class="grid">
+      <article class="card">
+        <span class="section-tag">1. Editorial Pill</span>
+        <h2>Editorial Pill</h2>
+        <p>Soft gray capsule, clean left stripe, dark active state.</p>
+        <div class="preview"><div class="row">
+          <div class="pill editorial active m">M</div>
+          <div class="pill editorial s">S</div>
+          <div class="pill editorial empty t">T</div>
+          <div class="pill editorial alert v">V</div>
+        </div></div>
+        <div class="legend">
+          <div class="legend-item"><strong>Active</strong><span>Dark pill, full stripe, white letter.</span></div>
+          <div class="legend-item"><strong>Inactive</strong><span>Mid-gray pill, saturated stripe.</span></div>
+          <div class="legend-item"><strong>Empty</strong><span>Muted pill, accent removed.</span></div>
+          <div class="legend-item"><strong>Urgent</strong><span>Orange warning ring on top of normal stripe.</span></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="section-tag">2. Color Rail</span>
+        <h2>Color Rail</h2>
+        <p>Stronger full-height left rail, minimal body language.</p>
+        <div class="preview"><div class="row">
+          <div class="pill rail active m">M</div>
+          <div class="pill rail s">S</div>
+          <div class="pill rail empty t">T</div>
+          <div class="pill rail alert v">V</div>
+        </div></div>
+        <div class="legend">
+          <div class="legend-item"><strong>Active</strong><span>Dark pill, solid rail, high contrast.</span></div>
+          <div class="legend-item"><strong>Inactive</strong><span>Gray pill with persistent colored rail.</span></div>
+          <div class="legend-item"><strong>Empty</strong><span>Rail remains but fades down hard.</span></div>
+          <div class="legend-item"><strong>Urgent</strong><span>Same rail with warning outline.</span></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="section-tag">3. Inset Chip</span>
+        <h2>Inset Chip</h2>
+        <p>More delicate accent treatment, slightly quieter.</p>
+        <div class="preview"><div class="row">
+          <div class="pill inset active m">M</div>
+          <div class="pill inset s">S</div>
+          <div class="pill inset empty t">T</div>
+          <div class="pill inset alert v">V</div>
+        </div></div>
+        <div class="legend">
+          <div class="legend-item"><strong>Active</strong><span>Dark compact chip with precise inner stripe.</span></div>
+          <div class="legend-item"><strong>Inactive</strong><span>Low-noise pill with restrained accent.</span></div>
+          <div class="legend-item"><strong>Empty</strong><span>Accent disappears completely.</span></div>
+          <div class="legend-item"><strong>Urgent</strong><span>Urgency comes from outline, not louder fill.</span></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="section-tag">4. Monolith</span>
+        <h2>Monolith</h2>
+        <p>Heavier, more mechanical stripe language.</p>
+        <div class="preview"><div class="row">
+          <div class="pill monolith active m">M</div>
+          <div class="pill monolith s">S</div>
+          <div class="pill monolith empty t">T</div>
+          <div class="pill monolith alert v">V</div>
+        </div></div>
+        <div class="legend">
+          <div class="legend-item"><strong>Active</strong><span>Dense block, thicker left slab.</span></div>
+          <div class="legend-item"><strong>Inactive</strong><span>Still substantial, less airy.</span></div>
+          <div class="legend-item"><strong>Empty</strong><span>Visual mass stays, color recedes.</span></div>
+          <div class="legend-item"><strong>Urgent</strong><span>Best if you want stronger visual hierarchy.</span></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="section-tag">5. Traffic Light</span>
+        <h2>Traffic Light</h2>
+        <p>Accent becomes a small colored capsule instead of a stripe.</p>
+        <div class="preview"><div class="row">
+          <div class="pill traffic active m">M</div>
+          <div class="pill traffic s">S</div>
+          <div class="pill traffic empty t">T</div>
+          <div class="pill traffic alert v">V</div>
+        </div></div>
+        <div class="legend">
+          <div class="legend-item"><strong>Active</strong><span>Friendly and balanced, still readable fast.</span></div>
+          <div class="legend-item"><strong>Inactive</strong><span>Capsule marker stays clearly visible.</span></div>
+          <div class="legend-item"><strong>Empty</strong><span>Tiny nub instead of a full accent.</span></div>
+          <div class="legend-item"><strong>Urgent</strong><span>Least aggressive warning treatment.</span></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="section-tag">6. Minimal Terminal</span>
+        <h2>Minimal Terminal</h2>
+        <p>Most restrained, almost cursor-like accent behavior.</p>
+        <div class="preview"><div class="row">
+          <div class="pill terminal active m">M</div>
+          <div class="pill terminal s">S</div>
+          <div class="pill terminal empty t">T</div>
+          <div class="pill terminal alert v">V</div>
+        </div></div>
+        <div class="legend">
+          <div class="legend-item"><strong>Active</strong><span>Black-ish pill with thin cursor stripe.</span></div>
+          <div class="legend-item"><strong>Inactive</strong><span>Calm, coded, understated.</span></div>
+          <div class="legend-item"><strong>Empty</strong><span>No stripe, just quiet shell.</span></div>
+          <div class="legend-item"><strong>Urgent</strong><span>Warning shown through border, not fill.</span></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="section-tag">7. Stacked Density</span>
+        <h2>Stacked Density</h2>
+        <p>Tighter, denser proportions for a more compact bar.</p>
+        <div class="preview"><div class="row">
+          <div class="pill stacked active m">M</div>
+          <div class="pill stacked s">S</div>
+          <div class="pill stacked empty t">T</div>
+          <div class="pill stacked alert v">V</div>
+        </div></div>
+        <div class="legend">
+          <div class="legend-item"><strong>Active</strong><span>Feels compressed and efficient.</span></div>
+          <div class="legend-item"><strong>Inactive</strong><span>Good if you want more items per bar width.</span></div>
+          <div class="legend-item"><strong>Empty</strong><span>Still present, but reduced emphasis.</span></div>
+          <div class="legend-item"><strong>Urgent</strong><span>Alert reads strong because the pill is small.</span></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <span class="section-tag">8. Soft Capsule</span>
+        <h2>Soft Capsule</h2>
+        <p>Same basic idea as the reference, but slightly more polished.</p>
+        <div class="preview"><div class="row">
+          <div class="pill soft active m">M</div>
+          <div class="pill soft s">S</div>
+          <div class="pill soft empty t">T</div>
+          <div class="pill soft alert v">V</div>
+        </div></div>
+        <div class="legend">
+          <div class="legend-item"><strong>Active</strong><span>Dark capsule with glowing accent.</span></div>
+          <div class="legend-item"><strong>Inactive</strong><span>Reference-like balance of softness and structure.</span></div>
+          <div class="legend-item"><strong>Empty</strong><span>Keeps the capsule, drops the accent.</span></div>
+          <div class="legend-item"><strong>Urgent</strong><span>Warning remains secondary to the workspace color.</span></div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

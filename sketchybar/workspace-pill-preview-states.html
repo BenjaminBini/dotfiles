@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SketchyBar Workspace Directions</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #090c10;
+      --surface: #10151c;
+      --bar: #20262f;
+      --bar-edge: rgba(255, 255, 255, 0.055);
+      --text: #f4f7fb;
+      --muted: #76808e;
+      --m: #d83bd7;
+      --s: #38d66f;
+      --t: #737d8b;
+      --v: #ff3434;
+      --w: #e7b72b;
+      --curve: cubic-bezier(.22, .78, .2, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: "Berkeley Mono", "SFMono-Regular", Menlo, monospace;
+      background:
+        radial-gradient(circle at 18% -15%, rgba(33, 124, 155, 0.13), transparent 34%),
+        linear-gradient(180deg, #0d1117 0%, var(--page) 42%);
+    }
+
+    .page {
+      width: min(1320px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 54px 0 80px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 28px;
+      align-items: end;
+      margin-bottom: 30px;
+    }
+
+    .kicker {
+      margin: 0 0 9px;
+      color: #55c6dd;
+      font-size: 10px;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 850px;
+      font-size: clamp(28px, 4vw, 52px);
+      font-weight: 600;
+      line-height: 1.02;
+      letter-spacing: -.06em;
+    }
+
+    .intro {
+      width: min(420px, 100%);
+      margin: 0;
+      color: #8c96a4;
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-bottom: 24px;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+
+    .legend span::before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin-right: 7px;
+      border-radius: 50%;
+      background: #515b68;
+      vertical-align: 1px;
+    }
+
+    .legend .active::before { background: #f4f7fb; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .concept {
+      position: relative;
+      min-width: 0;
+      padding: 17px 18px 19px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012));
+      box-shadow: inset 0 1px rgba(255, 255, 255, .045);
+    }
+
+    .concept-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      align-items: baseline;
+      margin-bottom: 13px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 620;
+      letter-spacing: -.025em;
+    }
+
+    .number {
+      color: #56606d;
+      font-size: 10px;
+    }
+
+    .bars {
+      display: grid;
+      gap: 8px;
+    }
+
+    .sample {
+      display: grid;
+      grid-template-columns: 82px minmax(0, 1fr);
+      align-items: center;
+      min-width: 0;
+    }
+
+    .sample-label {
+      color: #687280;
+      font-size: 9px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .bar {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      height: 38px;
+      padding: 4px 10px;
+      overflow: hidden;
+      border-radius: 9px;
+      background:
+        linear-gradient(110deg, rgba(255, 255, 255, .025), transparent 58%),
+        var(--bar);
+      box-shadow: inset 0 1px var(--bar-edge), inset 0 -1px rgba(0, 0, 0, .18);
+    }
+
+    .workspace {
+      --accent: var(--t);
+      display: inline-flex;
+      align-items: center;
+      flex: 0 0 auto;
+      margin-right: 15px;
+    }
+
+    .workspace.m { --accent: var(--m); }
+    .workspace.s { --accent: var(--s); }
+    .workspace.t { --accent: var(--t); }
+    .workspace.v { --accent: var(--v); }
+    .workspace.w { --accent: var(--w); }
+
+    .ws {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      color: color-mix(in srgb, var(--accent) 72%, #fff 28%);
+      font-size: 20px;
+      font-weight: 650;
+      line-height: 1;
+      letter-spacing: -.08em;
+      transition: transform 420ms var(--curve), opacity 420ms var(--curve);
+    }
+
+    .workspace.empty:not(.focused) .ws {
+      color: color-mix(in srgb, var(--accent) 42%, #7d8794 58%);
+      opacity: .62;
+    }
+
+    .apps {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin-left: 8px;
+    }
+
+    .app {
+      display: block;
+      width: 20px;
+      height: 20px;
+      flex: 0 0 20px;
+      background: currentColor;
+      mask-position: center;
+      mask-repeat: no-repeat;
+      mask-size: contain;
+      -webkit-mask-position: center;
+      -webkit-mask-repeat: no-repeat;
+      -webkit-mask-size: contain;
+    }
+
+    .app.code {
+      color: #2495dd;
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.15 2.587 18.21.21a1.49 1.49 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a1 1 0 0 0-1.276.057L.327 7.261a1 1 0 0 0-.001 1.479L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a1 1 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.49 1.49 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352m-5.146 14.861L10.826 12l7.178-5.448z'/%3E%3C/svg%3E");
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.15 2.587 18.21.21a1.49 1.49 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a1 1 0 0 0-1.276.057L.327 7.261a1 1 0 0 0-.001 1.479L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a1 1 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.49 1.49 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352m-5.146 14.861L10.826 12l7.178-5.448z'/%3E%3C/svg%3E");
+    }
+
+    .app.firefox {
+      color: #ff7139;
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.824 7.287c.008 0 .004 0 0 0m-2.8-1.4c.006 0 .003 0 0 0m16.754 2.161c-.505-1.215-1.53-2.528-2.333-2.943.654 1.283 1.033 2.57 1.177 3.53l.002.02c-1.314-3.278-3.544-4.6-5.366-7.477-.091-.147-.184-.292-.273-.446a4 4 0 0 1-.13-.24 2 2 0 0 1-.172-.46.03.03 0 0 0-.027-.03.04.04 0 0 0-.021 0l-.006.001-.01.005.005-.008c-2.585 1.515-3.657 4.168-3.932 5.856a6.2 6.2 0 0 0-2.305.587.297.297 0 0 0-.147.37c.057.162.24.24.396.17a5.6 5.6 0 0 1 2.008-.523l.067-.005a5.9 5.9 0 0 1 1.957.222l.095.03a6 6 0 0 1 .616.228q.12.054.238.112l.107.055a6 6 0 0 1 .368.211 5.95 5.95 0 0 1 2.034 2.104c-.62-.437-1.733-.868-2.803-.681 4.183 2.09 3.06 9.292-2.737 9.02a5.2 5.2 0 0 1-1.513-.292 4 4 0 0 1-.538-.232c-1.42-.735-2.593-2.121-2.74-3.806 0 0 .537-2 3.845-2 .357 0 1.38-.998 1.398-1.287-.005-.095-2.029-.9-2.817-1.677-.422-.416-.622-.616-.8-.767a4 4 0 0 0-.301-.227 5.4 5.4 0 0 1-.032-2.842c-1.195.544-2.124 1.403-2.8 2.163h-.006c-.46-.584-.428-2.51-.402-2.913-.006-.025-.343.176-.389.206a8.4 8.4 0 0 0-1.136.974q-.596.606-1.085 1.303a9.8 9.8 0 0 0-1.562 3.52c-.003.013-.11.487-.19 1.073q-.02.135-.037.272a8 8 0 0 0-.069.667l-.002.034-.023.387-.001.06C.386 18.795 5.593 24 12.016 24c5.752 0 10.527-4.176 11.463-9.661q.028-.223.052-.448c.232-1.994-.025-4.09-.753-5.844z'/%3E%3C/svg%3E");
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.824 7.287c.008 0 .004 0 0 0m-2.8-1.4c.006 0 .003 0 0 0m16.754 2.161c-.505-1.215-1.53-2.528-2.333-2.943.654 1.283 1.033 2.57 1.177 3.53l.002.02c-1.314-3.278-3.544-4.6-5.366-7.477-.091-.147-.184-.292-.273-.446a4 4 0 0 1-.13-.24 2 2 0 0 1-.172-.46.03.03 0 0 0-.027-.03.04.04 0 0 0-.021 0l-.006.001-.01.005.005-.008c-2.585 1.515-3.657 4.168-3.932 5.856a6.2 6.2 0 0 0-2.305.587.297.297 0 0 0-.147.37c.057.162.24.24.396.17a5.6 5.6 0 0 1 2.008-.523l.067-.005a5.9 5.9 0 0 1 1.957.222l.095.03a6 6 0 0 1 .616.228q.12.054.238.112l.107.055a6 6 0 0 1 .368.211 5.95 5.95 0 0 1 2.034 2.104c-.62-.437-1.733-.868-2.803-.681 4.183 2.09 3.06 9.292-2.737 9.02a5.2 5.2 0 0 1-1.513-.292 4 4 0 0 1-.538-.232c-1.42-.735-2.593-2.121-2.74-3.806 0 0 .537-2 3.845-2 .357 0 1.38-.998 1.398-1.287-.005-.095-2.029-.9-2.817-1.677-.422-.416-.622-.616-.8-.767a4 4 0 0 0-.301-.227 5.4 5.4 0 0 1-.032-2.842c-1.195.544-2.124 1.403-2.8 2.163h-.006c-.46-.584-.428-2.51-.402-2.913-.006-.025-.343.176-.389.206a8.4 8.4 0 0 0-1.136.974q-.596.606-1.085 1.303a9.8 9.8 0 0 0-1.562 3.52c-.003.013-.11.487-.19 1.073q-.02.135-.037.272a8 8 0 0 0-.069.667l-.002.034-.023.387-.001.06C.386 18.795 5.593 24 12.016 24c5.752 0 10.527-4.176 11.463-9.661q.028-.223.052-.448c.232-1.994-.025-4.09-.753-5.844z'/%3E%3C/svg%3E");
+    }
+
+    .app.spotify {
+      color: #1ed760;
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0m5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02m1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6s.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2m.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3'/%3E%3C/svg%3E");
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0m5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02m1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6s.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2m.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3'/%3E%3C/svg%3E");
+    }
+
+    /* 01 — restrained left rail */
+    .style-rail .focused .ws {
+      overflow: hidden;
+      border-radius: 7px;
+      color: white;
+      background: #171c23;
+      box-shadow: inset 3px 0 var(--accent);
+    }
+
+    /* 02 — direct color key */
+    .style-solid .focused .ws {
+      border-radius: 7px;
+      color: #0c1015;
+      background: var(--accent);
+      box-shadow: inset 0 1px rgba(255, 255, 255, .26);
+    }
+
+    /* 03 — narrow top cap */
+    .style-cap .focused .ws {
+      overflow: hidden;
+      border-radius: 7px;
+      color: white;
+      background: rgba(6, 9, 13, .32);
+    }
+    .style-cap .focused .ws::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 5px;
+      right: 5px;
+      height: 2px;
+      border-radius: 0 0 2px 2px;
+      background: var(--accent);
+    }
+
+    /* 04 — typographic brackets */
+    .style-bracket .focused .ws {
+      width: 34px;
+      flex-basis: 34px;
+      color: white;
+    }
+    .style-bracket .focused .ws::before,
+    .style-bracket .focused .ws::after {
+      position: absolute;
+      top: 2px;
+      color: var(--accent);
+      font-size: 18px;
+      font-weight: 400;
+    }
+    .style-bracket .focused .ws::before { content: "["; left: 0; }
+    .style-bracket .focused .ws::after { content: "]"; right: 0; }
+
+    /* 05 — baseline marker */
+    .style-line .focused .ws {
+      color: white;
+    }
+    .style-line .focused .ws::after {
+      content: "";
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      bottom: 1px;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    /* 06 — status signal */
+    .style-signal .focused .ws {
+      border-radius: 50%;
+      color: white;
+      background: rgba(255, 255, 255, .055);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .055);
+    }
+    .style-signal .focused .ws::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      right: 1px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 2px var(--bar);
+    }
+
+    /* 07 — precise frame */
+    .style-frame .focused .ws {
+      border-radius: 6px;
+      color: white;
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .style-frame .focused .ws::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 7px;
+      width: 14px;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    /* 08 — pure glyph */
+    .style-glyph .focused .ws {
+      color: var(--accent);
+      text-shadow: 0 0 13px color-mix(in srgb, var(--accent) 32%, transparent);
+      transform: translateY(-1px) scale(1.08);
+    }
+    .style-glyph .workspace:not(.focused) .ws {
+      color: #88919d;
+      opacity: .58;
+    }
+
+    @media (max-width: 880px) {
+      .page { width: min(100% - 24px, 680px); padding-top: 32px; }
+      header { grid-template-columns: 1fr; align-items: start; }
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 520px) {
+      .concept { padding-inline: 12px; }
+      .sample { grid-template-columns: 68px minmax(0, 1fr); }
+      .sample-label { font-size: 8px; }
+      .workspace { margin-right: 10px; }
+      .apps { gap: 7px; margin-left: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div>
+        <p class="kicker">SketchyBar / workspace system</p>
+        <h1>Eight compact directions at actual bar scale.</h1>
+      </div>
+      <p class="intro">Only the workspace letter receives a state treatment. App windows remain bare 20px logos, aligned directly beside the workspace they belong to.</p>
+    </header>
+
+    <div class="legend">
+      <span class="active">active workspace</span>
+      <span>inactive workspace</span>
+      <span>empty = no app logos</span>
+    </div>
+
+    <section class="grid" id="concepts"></section>
+  </main>
+
+  <script>
+    const concepts = [
+      ["style-rail", "Left rail"],
+      ["style-solid", "Solid key"],
+      ["style-cap", "Top cap"],
+      ["style-bracket", "Brackets"],
+      ["style-line", "Baseline"],
+      ["style-signal", "Signal dot"],
+      ["style-frame", "Hairline frame"],
+      ["style-glyph", "Pure glyph"]
+    ];
+
+    const icon = (name, label) => `<span class="app ${name}" role="img" aria-label="${label}"></span>`;
+    const apps = {
+      codeFirefox: `${icon("code", "Visual Studio Code")}${icon("firefox", "Firefox")}`,
+      spotify: icon("spotify", "Spotify")
+    };
+
+    function workspace(letter, state, icons = "") {
+      return `
+        <div class="workspace ${letter.toLowerCase()} ${state} ${icons ? "occupied" : "empty"}">
+          <span class="ws">${letter}</span>
+          ${icons ? `<span class="apps">${icons}</span>` : ""}
+        </div>`;
+    }
+
+    function bar(activeEmpty) {
+      return `
+        <div class="bar">
+          ${workspace("M", activeEmpty ? "unfocused" : "focused", apps.codeFirefox)}
+          ${workspace("S", "unfocused", apps.spotify)}
+          ${workspace("T", activeEmpty ? "focused" : "unfocused")}
+          ${workspace("V", "unfocused")}
+        </div>`;
+    }
+
+    document.querySelector("#concepts").innerHTML = concepts.map(([className, title], index) => `
+      <article class="concept ${className}">
+        <div class="concept-head">
+          <h2>${title}</h2>
+          <span class="number">${String(index + 1).padStart(2, "0")}</span>
+        </div>
+        <div class="bars">
+          <div class="sample"><span class="sample-label">Focus + apps</span>${bar(false)}</div>
+          <div class="sample"><span class="sample-label">Focus empty</span>${bar(true)}</div>
+        </div>
+      </article>
+    `).join("");
+  </script>
+</body>
+</html>

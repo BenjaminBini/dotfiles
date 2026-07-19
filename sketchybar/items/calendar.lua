@@ -29,8 +29,7 @@ local cal = sbar.add("item", {
     padding_left = 1,
     padding_right = 1,
     background = {
-        color = colors.bg2,
-        border_color = colors.rainbow[#colors.rainbow],
+        drawing = false,
         border_width = 0
     }
 })

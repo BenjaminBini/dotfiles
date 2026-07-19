@@ -9,7 +9,7 @@
 #include <pthread.h>
 #include <stdio.h>
 
-typedef char* env;                                                                                        zz
+typedef char* env;
 
 #define MACH_HANDLER(name) void name(env env)
 typedef MACH_HANDLER(mach_handler);
