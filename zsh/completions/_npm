@@ -1,0 +1,29 @@
+#compdef npm
+
+# npm only completes script names. Route sledit's deck argument through zsh's
+# native file completer, then preserve npm's completion behavior everywhere else.
+if (( CURRENT == 4 )) &&
+  [[ ${words[2]-} == run || ${words[2]-} == run-script ]] &&
+  [[ ${words[3]-} == edit ]] &&
+  [[ -r package.json ]]; then
+  local packageJson
+  packageJson=$(<package.json)
+  if [[ $packageJson =~ '"name"[[:space:]]*:[[:space:]]*"sledit"' ]]; then
+    _files
+    return
+  fi
+fi
+
+if (( $+commands[npm] )); then
+  eval "$(NPM_CONFIG_UPDATE_NOTIFIER=false npm completion)"
+
+  # npm's generated completion registers itself directly. Keep this wrapper
+  # registered so file completion also works after another npm completion.
+  compdef _npm npm
+
+  functions[_npm_completion]="
+    local -x NPM_CONFIG_UPDATE_NOTIFIER=false;
+    ${functions[_npm_completion]}
+  "
+  _npm_completion "$@"
+fi

@@ -16,3 +16,5 @@ PATH="/Library/Frameworks/Python.framework/Versions/3.13/bin:${PATH}"
 export PATH
 export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
 export PATH="/Users/benjaminbini/dev/projects/AeroSpace/.deps/cargo-root/bin:$PATH"
+export PATH="/Users/benjaminbini/Library/Caches/.bun/bin:$PATH"
+

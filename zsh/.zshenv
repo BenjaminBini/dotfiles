@@ -37,7 +37,7 @@ export SAVEHIST=10000                   # Maximum events in history file
 
 export SWIFTLY_HOME_DIR="$XDG_CONFIG_HOME/swiftly"
 export SWIFTLY_BIN_DIR="$XDG_BIN_HOME/bin"
-. "$HOME/.cargo/env"
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
 
 export OPENCLAW_GATEWAY_TOKEN=aa0ade0f20acd6f9fb28b1794f7df2c1f50840e6b891d0ec

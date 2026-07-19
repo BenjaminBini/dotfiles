@@ -47,8 +47,19 @@ antigen apply
 
  
 eval "$(starship init zsh)"
+
+# Blank line between prompts, but not before the first (no leading blank line on new session).
+# ponytail: starship add_newline is all-or-nothing; this skips only the first prompt.
+_blank_between_prompts() { [[ -n $_bbp_seen ]] && print; _bbp_seen=1; }
+precmd_functions+=(_blank_between_prompts)
+
 # bun completions
 [ -s "/Users/benjaminbini/.bun/_bun" ] && source "/Users/benjaminbini/.bun/_bun"
 
 # Added by swiftly
 . "$HOME/.config/swiftly/env.sh"
+
+# Local secrets (untracked; see zsh/.zsh_secrets.zsh)
+[ -r "$ZDOTDIR/.zsh_secrets.zsh" ] && source "$ZDOTDIR/.zsh_secrets.zsh"
+
+
