@@ -1,7 +1,7 @@
 local sbar = require("sketchybar")
 local deferred = require('deferred')
 local logger = require("logger")
-local bar_helper = require("helpers.spaces.bar")
+local exec = require("helpers.exec")
 local aerospace = {}
 
 
@@ -32,8 +32,7 @@ function aerospace.query(command_type, options)
 
     logger.trace("Querrying  " .. command_type .. ": " .. cmd)
 
-    local d = deferred.new()
-    return bar_helper.exec(cmd)
+    return exec(cmd)
 end
 
 local function change_response_index(index_key)
