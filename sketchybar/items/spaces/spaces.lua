@@ -101,31 +101,8 @@ local function sorted_window_ids()
     return ids
 end
 
-local function windows_for_app_key(app_key)
-    local matches = {}
-    for _, window_id in ipairs(sorted_window_ids()) do
-        local window = windows_by_id[window_id]
-        if window_app_key(window) == app_key then
-            table.insert(matches, window)
-        end
-    end
-    return matches
-end
-
 local function update_focus_popup()
-    if focused_app_key == nil then
-        popup.hide()
-        return
-    end
-
-    local windows = windows_for_app_key(focused_app_key)
-    if #windows <= 1 then
-        popup.hide()
-        return
-    end
-
-    local anchor_item = window_item_name(tostring(windows[1]["window-id"]))
-    popup.update_focus_popup(windows, focused_window_id, anchor_item)
+    popup.refresh(windows_by_id, sorted_window_ids, focused_app_key, focused_window_id, window_app_key, window_item_name)
 end
 
 -- One item represents each app in a workspace, even when that app has several windows.
@@ -437,15 +414,16 @@ local function setup_observers()
 
     -- Optimistic repaint: hyper+arrow scripts already know which window
     -- they're about to focus, so they trigger this immediately, before the
-    -- real `aerospace focus` call resolves. This only updates the popup
-    -- from already-known state; aerospace_focus_change above still runs
-    -- the authoritative resync once the real focus change lands.
+    -- real `aerospace focus` call resolves. This repaints the bar strip's
+    -- focused-app highlight and the popup from already-known state;
+    -- aerospace_focus_change above still runs the authoritative resync
+    -- once the real focus change lands.
     observer:subscribe("window_focus_predicted", function(env)
         local window = windows_by_id[env.WINDOW_ID]
         if window == nil then return end
         focused_app_key = window_app_key(window)
         focused_window_id = env.WINDOW_ID
-        update_focus_popup()
+        reconcile_window_items()
     end)
 
     observer:subscribe("workspace_changed_monitor", function()

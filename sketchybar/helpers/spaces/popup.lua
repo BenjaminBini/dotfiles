@@ -76,8 +76,34 @@ local function update_focus_popup(windows, focused_window_id, anchor_item)
     sbar.set(anchor_item, { popup = { drawing = true } })
 end
 
+-- Recompute and repaint (or hide) the popup for the currently focused app,
+-- given the caller's window index and naming helpers. Keeps all app/window
+-- filtering here so callers only ever pass in raw state, not derived lists.
+local function refresh(windows_by_id, sorted_window_ids, focused_app_key, focused_window_id, window_app_key, window_item_name)
+    if focused_app_key == nil then
+        hide()
+        return
+    end
+
+    local windows = {}
+    for _, window_id in ipairs(sorted_window_ids()) do
+        local window = windows_by_id[window_id]
+        if window_app_key(window) == focused_app_key then
+            table.insert(windows, window)
+        end
+    end
+
+    if #windows <= 1 then
+        hide()
+        return
+    end
+
+    local anchor_item = window_item_name(tostring(windows[1]["window-id"]))
+    update_focus_popup(windows, focused_window_id, anchor_item)
+end
+
 return {
     init = init,
     hide = hide,
-    update_focus_popup = update_focus_popup,
+    refresh = refresh,
 }
