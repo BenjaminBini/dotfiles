@@ -4,8 +4,8 @@ persistent-workspaces = ['0', '1', '2', '3', '4']
 
 start-at-login = true
 
-# Compile the native window-switcher panel once so the first shortcut is instant.
-after-startup-command = ['exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh warm']
+# Native AltTab-backed window-switcher panel is disabled for now (see focus-app-window.sh).
+# after-startup-command = ['exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh warm']
 
 # Path to the sketchybar executableta
 # after-startup-command = ['exec-and-forget sketchybar', 'move-workspace-to-monitor --workspace W 3', 'move-workspace-to-monitor --workspace M 3']
@@ -119,10 +119,11 @@ accordion-padding = 0
 
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#focus
-    ctrl-cmd-alt-up = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh next'
-    ctrl-cmd-alt-down = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh prev'
-    ctrl-cmd-alt-left = 'focus --boundaries workspace --boundaries-action wrap-around-the-workspace left'
-    ctrl-cmd-alt-right = 'focus --boundaries workspace --boundaries-action wrap-around-the-workspace right'
+    # Navigate the tabbed AltTab-backed switcher: windows vertically, apps horizontally.
+    # ctrl-cmd-alt-up = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh up'
+    # ctrl-cmd-alt-down = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh down'
+    ctrl-cmd-alt-left = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-workspace-app.sh left'
+    ctrl-cmd-alt-right = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-workspace-app.sh right'
     ctrl-cmd-alt-back = 'workspace 0'
     cmd-alt-ctrl-shift-left = 'move left'
     cmd-alt-ctrl-shift-down = 'move down'
@@ -288,3 +289,8 @@ accordion-padding = 0
 
 
 [workspace-to-monitor-force-assignment]
+    0 = 'Built-in Retina Display'
+    1 = 1
+    2 = 1
+    3 = 3
+    4 = 3
