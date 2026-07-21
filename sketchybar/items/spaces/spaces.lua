@@ -5,6 +5,7 @@ local bar_helper = require("helpers.spaces.bar")
 local colors = require("colors")
 local deferred = require("deferred")
 local logger = require("logger")
+local popup = require("helpers.spaces.popup")
 local settings = require("settings")
 
 local AEROSPACE_BIN = "/opt/homebrew/bin/aerospace"
@@ -17,11 +18,6 @@ local windows_by_id = {}
 local workspace_displays = {}
 local state_sync_generation = 0
 local pending_focused_workspace = nil
-
--- ponytail: fixed pool, raise POPUP_ROW_CAPACITY or add scrolling if a real workflow needs more.
-local POPUP_ROW_CAPACITY = 16
-local popup_rows = {}
-local popup_anchor_item = nil
 
 local function handle_error(err)
     logger.error("Error: " .. tostring(err))
@@ -105,29 +101,6 @@ local function sorted_window_ids()
     return ids
 end
 
-local function popup_row_name(index)
-    return "spaces.popup.row." .. index
-end
-
-local function init_popup_rows()
-    for index = 1, POPUP_ROW_CAPACITY do
-        local name = popup_row_name(index)
-        sbar.add("item", name, {
-            drawing = false,
-            width = 220,
-            align = "left",
-            icon = { drawing = false },
-            label = {
-                font = { family = settings.font.text, size = 11 },
-                align = "left",
-                max_chars = 30
-            },
-            background = { drawing = false }
-        })
-        popup_rows[index] = name
-    end
-end
-
 local function windows_for_app_key(app_key)
     local matches = {}
     for _, window_id in ipairs(sorted_window_ids()) do
@@ -139,57 +112,20 @@ local function windows_for_app_key(app_key)
     return matches
 end
 
-local function hide_popup()
-    if popup_anchor_item ~= nil then
-        sbar.set(popup_anchor_item, { popup = { drawing = false } })
-        popup_anchor_item = nil
-    end
-end
-
 local function update_focus_popup()
     if focused_app_key == nil then
-        hide_popup()
+        popup.hide()
         return
     end
 
     local windows = windows_for_app_key(focused_app_key)
     if #windows <= 1 then
-        hide_popup()
+        popup.hide()
         return
     end
 
-    local first_window = windows[1]
-    local anchor_item = window_item_name(tostring(first_window["window-id"]))
-
-    if popup_anchor_item ~= nil and popup_anchor_item ~= anchor_item then
-        hide_popup()
-    end
-    popup_anchor_item = anchor_item
-
-    for index, row_name in ipairs(popup_rows) do
-        local window = windows[index]
-        if window == nil then
-            sbar.set(row_name, { drawing = false })
-        else
-            local is_focused = tostring(window["window-id"]) == tostring(focused_window_id)
-            local title = window["window-title"]
-            if title == nil or title == "" then title = "(untitled window)" end
-            sbar.set(row_name, {
-                drawing = true,
-                position = "popup." .. anchor_item,
-                label = {
-                    string = string.format("%02d  %s", index, title),
-                    color = is_focused and colors.crt.phosphor or colors.crt.dim
-                },
-                background = {
-                    drawing = is_focused,
-                    color = colors.with_alpha(colors.crt.dim, 0.25)
-                }
-            })
-        end
-    end
-
-    sbar.set(anchor_item, { popup = { drawing = true } })
+    local anchor_item = window_item_name(tostring(windows[1]["window-id"]))
+    popup.update_focus_popup(windows, focused_window_id, anchor_item)
 end
 
 -- One item represents each app in a workspace, even when that app has several windows.
@@ -509,7 +445,7 @@ end
 
 local function run()
     logger.startup("Starting workspace configuration")
-    init_popup_rows()
+    popup.init()
     return init_workspace_items()
         :next(init_window_items)
         :next(setup_observers, handle_error)
