@@ -64,4 +64,10 @@ else
     next=$(( (index - 1 + count) % count ))
 fi
 
-exec "$AEROSPACE_BIN" focus --window-id "${app_ids[$next]}"
+next_id=${app_ids[$next]}
+
+# Update sketchybar's popup immediately; the real focus change below still
+# fires aerospace_focus_change afterward as the authoritative resync.
+sketchybar --trigger window_focus_predicted WINDOW_ID="$next_id" &
+
+exec "$AEROSPACE_BIN" focus --window-id "$next_id"

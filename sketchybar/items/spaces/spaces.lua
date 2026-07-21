@@ -435,6 +435,19 @@ local function setup_observers()
             end, handle_error)
     end)
 
+    -- Optimistic repaint: hyper+arrow scripts already know which window
+    -- they're about to focus, so they trigger this immediately, before the
+    -- real `aerospace focus` call resolves. This only updates the popup
+    -- from already-known state; aerospace_focus_change above still runs
+    -- the authoritative resync once the real focus change lands.
+    observer:subscribe("window_focus_predicted", function(env)
+        local window = windows_by_id[env.WINDOW_ID]
+        if window == nil then return end
+        focused_app_key = window_app_key(window)
+        focused_window_id = env.WINDOW_ID
+        update_focus_popup()
+    end)
+
     observer:subscribe("workspace_changed_monitor", function()
         return aerospace.query_all_workspaces()
             :next(sync_workspace_displays, handle_error)
