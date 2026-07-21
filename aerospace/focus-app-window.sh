@@ -14,8 +14,27 @@ esac
 
 AEROSPACE_BIN=/opt/homebrew/bin/aerospace
 
-# Get the focused app name
-focused_app=$("$AEROSPACE_BIN" list-windows --focused --format '%{app-name}' 2>/dev/null || true)
+# Run both independent aerospace queries concurrently; each is a separate IPC
+# round-trip (~40-70ms), so overlapping them roughly halves the wait before
+# the popup-update trigger and the real focus call below.
+# (The script ends in `exec`, which skips EXIT traps, so temp files are
+# removed explicitly below rather than via trap.)
+workspace_windows_file=$(mktemp)
+focused_window_file=$(mktemp)
+
+"$AEROSPACE_BIN" list-windows --workspace focused --format '%{window-id}%{tab}%{app-name}' \
+    | sort -t $'\t' -k1,1n > "$workspace_windows_file" &
+list_pid=$!
+"$AEROSPACE_BIN" list-windows --focused --format '%{window-id}%{tab}%{app-name}' > "$focused_window_file" 2>/dev/null &
+focused_pid=$!
+
+wait "$list_pid"
+wait "$focused_pid" || true
+
+focused_id_and_app=$(cat "$focused_window_file")
+focused_id=${focused_id_and_app%%$'\t'*}
+focused_app=${focused_id_and_app#*$'\t'}
+rm -f "$focused_window_file"
 
 # Collect all windows of the focused app, sorted by window-id
 window_ids=()
@@ -24,13 +43,11 @@ while IFS=$'\t' read -r id name; do
     # Only include windows from the focused app
     [ "$name" = "$focused_app" ] || continue
     window_ids+=("$id")
-done < <("$AEROSPACE_BIN" list-windows --workspace focused --format '%{window-id}%{tab}%{app-name}' | sort -t $'\t' -k1,1n)
+done < "$workspace_windows_file"
+rm -f "$workspace_windows_file"
 
 count=${#window_ids[@]}
 [ "$count" -eq 0 ] && exit 0
-
-# Find the index of the currently focused window
-focused_id=$("$AEROSPACE_BIN" list-windows --focused --format '%{window-id}' 2>/dev/null || true)
 
 index=-1
 for i in "${!window_ids[@]}"; do
