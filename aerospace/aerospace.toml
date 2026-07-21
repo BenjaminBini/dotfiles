@@ -117,8 +117,7 @@ accordion-padding = 0
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#focus
     # Hyper (ctrl-cmd-alt): left/right cycles apps in the workspace, up/down cycles
-    # windows of the focused app. Both focus immediately; a sketchybar popup above
-    # the focused app's bar item shows the window list (see items/spaces/spaces.lua).
+    # windows of the focused app. Both focus immediately.
     ctrl-cmd-alt-up = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh up'
     ctrl-cmd-alt-down = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh down'
     ctrl-cmd-alt-left = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-workspace-app.sh left'
