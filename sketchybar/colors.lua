@@ -28,6 +28,13 @@ local function with_alpha(color, alpha)
     return (color & 0x00ffffff) | (math.floor(alpha * 255.0) << 24)
 end
 
+local crt = {
+    screen = to0xAARRGGBB("#050905"),
+    phosphor = to0xAARRGGBB("#7AFF5C"),
+    dim = to0xAARRGGBB("#52AD42"),
+    faint = to0xAARRGGBB("#3F7A33")
+}
+
 return {
     bar = {
         bg = 0xd02c2e34,
@@ -89,7 +96,7 @@ return {
         ["Finder"] = to0xAARRGGBB("#1E9FEF"),
         ["Firefox"] = to0xAARRGGBB("#FF7139"),
         ["Firefox Developer Edition"] = to0xAARRGGBB("#7B3FF2"),
-        ["Firefox Nightly"] = to0xAARRGGBB("#7542E5"),
+        ["Firefox Nightly"] = to0xAARRGGBB("#B69CFF"),
         ["Ghostty"] = to0xAARRGGBB("#8A6DFF"),
         ["Google Chrome"] = to0xAARRGGBB("#4285F4"),
         ["IntelliJ IDEA"] = to0xAARRGGBB("#FE315D"),
@@ -116,15 +123,16 @@ return {
         ["Xcode"] = to0xAARRGGBB("#147EFB"),
         ["Zed"] = to0xAARRGGBB("#E8E8E8")
     },
+    crt = crt,
     with_alpha = with_alpha,
-    white = to0xAARRGGBB("#FFFFFF"),
+    white = crt.phosphor,
     dark = to0xAARRGGBB("#222222"),
     blue = to0xAARRGGBB("#1982c4"),
     yellow = to0xAARRGGBB("#CAA133"),
     orange = to0xAARRGGBB("#fa7c2e"),
     red = to0xAARRGGBB("#F64046"),
-    grey = to0xAARRGGBB("#7f8490"),
+    grey = crt.faint,
     transparent = 0x00FFFFFF,
-    black = to0xAARRGGBB("#000000")
+    black = crt.screen
 
 }

@@ -1,1 +1,1 @@
-require("items.spaces.spaces")
+require("items.spaces.spaces").run()

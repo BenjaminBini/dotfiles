@@ -3,7 +3,7 @@ local icons = require("icons")
 
 return {
     paddings = 3,
-    group_paddings = 5,
+    group_paddings = 6,
     modes = {
         main = {
             icon = icons.rebel,
@@ -17,10 +17,12 @@ return {
     bar = {
         height = 36,
         padding = {
-            x = 10,
+            left = 6,
+            right = 10,
             y = 0
         },
-        background = colors.black
+        background = colors.crt.screen,
+        border = colors.with_alpha(colors.crt.dim, 0.72)
     },
     items = {
         height = 26,
@@ -44,14 +46,35 @@ return {
     },
 
     workspace = {
-        panel_height = 24,
-        panel_y_offset = 0,
-        item_padding_right = 4,
-        icon_padding = 8,
-        corner_radius = 0
+        number_width = 28,
+        group_margin = 6,
+        group_height = 24,
+        group_corner_radius = 0,
+        group_inactive_alpha = 0.18,
+        focused_window_background_alpha = 0.42,
+        app_padding = 5,
+        app_label_gap = 3,
+        app_label_size = 11,
+        app_labels = {
+            ["Firefox Nightly"] = "Nightly",
+            ["Activity Monitor"] = "Monitor",
+            ["System Settings"] = "Settings",
+            ["Microsoft Edge"] = "Edge"
+        },
+        inactive_window_alpha = 0.65,
+        inactive_alpha = 0.82,
+        app_icon = {
+            family = "sketchybar-app-font",
+            style = "Regular",
+            size = 15,
+            optical_sizes = {
+                Claude = 13.5,
+                Finder = 14,
+                Fork = 14,
+                iTerm2 = 14.5
+            }
+        }
     },
-
-    icons = "sketchybar-app-font:Regular:16.0", -- alternatively available: NerdFont
 
     logger = {
         location_width = 30 -- Minimum width for location info padding

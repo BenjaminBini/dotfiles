@@ -1,451 +1,421 @@
 local sbar = require("sketchybar")
 local aerospace = require("helpers.spaces.aerospace")
-local colors = require("colors")
-local settings = require("settings")
-local bar_helper = require("helpers.spaces.bar")
-local logger = require("logger")
 local app_icons = require("helpers.app_icons")
-local inspect = require("inspect")
-local currently_focused_window_id = nil
-local currently_focused_workspace = nil
-local visible_workspaces = { ["0"] = true, ["1"] = true, ["2"] = true, ["3"] = true, ["4"] = true }
-local opened_windows = {}               -- Map window ID to window object
-local opened_workspaces = {}            -- Map workspace to display id name
-local workspace_bracket_members = {}    -- Map workspace to joined member names of its brackets
-local workspace_bracket_generation = {} -- Map workspace to bracket name generation counter
--- local workspace_window_count = {} -- Map workspace to number of windows
+local bar_helper = require("helpers.spaces.bar")
+local colors = require("colors")
+local deferred = require("deferred")
+local logger = require("logger")
+local settings = require("settings")
 
-local handle_error = function(err)
+local AEROSPACE_BIN = "/opt/homebrew/bin/aerospace"
+local VISIBLE_WORKSPACES = { ["0"] = true, ["1"] = true, ["2"] = true, ["3"] = true, ["4"] = true }
+
+local focused_app_key = nil
+local focused_workspace = nil
+local windows_by_id = {}
+local workspace_displays = {}
+local state_sync_generation = 0
+local pending_focused_workspace = nil
+
+local function handle_error(err)
     logger.error("Error: " .. tostring(err))
     return nil
 end
 
-local function window_item_name(workspace, window_id)
-    return "window." .. tostring(workspace) .. "." .. tostring(window_id)
+local function window_item_name(window_id)
+    return "window." .. window_id
 end
 
-local function workspace_bracket_item_name(workspace)
-    local generation = workspace_bracket_generation[workspace]
-    if generation == nil then return nil end
-    return "workspace.panel." .. workspace .. "." .. tostring(generation)
+local function workspace_end_item_name(workspace)
+    return "workspace.end." .. workspace
 end
 
-local function panel_background(workspace, focused)
+local function window_app_key(window)
+    return window.workspace .. "/" .. window["app-name"]
+end
+
+local function window_icon_color(window)
+    local color = colors.app_icon_colors[window["app-name"]] or colors.grey
+    if window.workspace == focused_workspace then return color end
+    return colors.with_alpha(color, settings.workspace.inactive_window_alpha)
+end
+
+local function window_icon_font(window)
+    local icon = settings.workspace.app_icon
     return {
-        drawing = false,
-        height = settings.workspace.panel_height,
-        y_offset = settings.workspace.panel_y_offset,
-        border_width = 0,
-        corner_radius = settings.workspace.corner_radius
+        family = icon.family,
+        style = icon.style,
+        size = icon.optical_sizes[window["app-name"]] or icon.size
     }
 end
 
-local function rebuild_workspace_bracket(workspace, members)
-    local cache_key = table.concat(members, "|")
-    if workspace_bracket_members[workspace] == cache_key then return end
-
-    local previous_name = workspace_bracket_item_name(workspace)
-    if previous_name ~= nil then sbar.remove(previous_name) end
-
-    workspace_bracket_generation[workspace] = (workspace_bracket_generation[workspace] or 0) + 1
-    workspace_bracket_members[workspace] = cache_key
-    sbar.add("bracket", workspace_bracket_item_name(workspace), members, {
-        background = panel_background(workspace, workspace == currently_focused_workspace)
-    })
+local function window_app_label(window)
+    local app_name = window["app-name"]
+    return settings.workspace.app_labels[app_name] or app_name
 end
 
-local function workspace_foreground_color(workspace, focused)
-    return colors.white
+local function workspace_icon_color(workspace)
+    if workspace == focused_workspace then return colors.crt.screen end
+    return colors.with_alpha(colors.crt.dim, settings.workspace.inactive_alpha)
 end
 
-local function window_icon_color(window, focused)
-    local color = colors.app_icon_colors[window["app-name"]] or colors.grey
-    if focused then return color end
-    return colors.with_alpha(color, 0.7)
+local function workspace_app_background(window)
+    local focused = window.workspace == focused_workspace
+        and window_app_key(window) == focused_app_key
+    return {
+        drawing = true,
+        color = colors.with_alpha(
+            colors.crt.dim,
+            focused
+                and settings.workspace.focused_window_background_alpha
+                or settings.workspace.group_inactive_alpha
+        ),
+        border_width = 0,
+        height = settings.workspace.group_height,
+        corner_radius = settings.workspace.group_corner_radius,
+        padding_left = 0,
+        padding_right = 0
+    }
 end
 
-local function set_workspace_visual_state(workspace, focused)
-    sbar.set(workspace, {
-        icon = { color = workspace_foreground_color(workspace, focused) },
-        background = { drawing = false }
-    })
-    local bracket_name = workspace_bracket_item_name(workspace)
-    if bracket_name ~= nil then
-        sbar.set(bracket_name, { background = panel_background(workspace, focused) })
-    end
-    for window_id, window in pairs(opened_windows) do
-        if window.workspace == workspace then
-            sbar.set(window_item_name(workspace, window_id), {
-                icon = {
-                    color = window_icon_color(
-                        window,
-                        focused and tostring(window_id) == currently_focused_window_id
-                    )
-                }
-            })
-        end
-    end
+local function workspace_number_background(workspace)
+    return {
+        drawing = true,
+        color = workspace == focused_workspace
+            and colors.crt.phosphor
+            or colors.with_alpha(colors.crt.dim, settings.workspace.group_inactive_alpha),
+        border_width = 0,
+        height = settings.workspace.group_height,
+        corner_radius = settings.workspace.group_corner_radius
+    }
 end
 
-local function reconcile_workspace_windows()
+local function sorted_window_ids()
     local ids = {}
-    for id in pairs(opened_windows) do table.insert(ids, id) end
-    table.sort(ids, function(a, b) return tonumber(a) < tonumber(b) end)
-
-    local seen_apps = {} -- "workspace/app-name" -> true
-    local workspace_members = {}
-    for workspace in pairs(opened_workspaces) do
-        workspace_members[workspace] = { workspace }
+    for id in pairs(windows_by_id) do
+        table.insert(ids, id)
     end
+    table.sort(ids, function(a, b) return tonumber(a) < tonumber(b) end)
+    return ids
+end
 
-    for _, id in ipairs(ids) do
-        local window = opened_windows[id]
-        local workspace = window.workspace
-        local app_key = workspace .. "/" .. window["app-name"]
+-- One item represents each app in a workspace, even when that app has several windows.
+local function reconcile_window_items()
+    local seen_apps = {}
+
+    for _, window_id in ipairs(sorted_window_ids()) do
+        local window = windows_by_id[window_id]
+        local app_key = window_app_key(window)
         local visible = not seen_apps[app_key]
         seen_apps[app_key] = true
-        local item_name = window_item_name(workspace, id)
-        sbar.set(item_name, { drawing = visible })
-        if visible and workspace_members[workspace] ~= nil then
-            table.insert(workspace_members[workspace], item_name)
-        end
+
+        sbar.set(window_item_name(window_id), {
+            drawing = visible,
+            icon = { color = window_icon_color(window) },
+            label = {
+                string = window_app_label(window),
+                color = window_icon_color(window)
+            },
+            background = workspace_app_background(window)
+        })
     end
 
-    for workspace in pairs(opened_workspaces) do
-        rebuild_workspace_bracket(workspace, workspace_members[workspace])
+    for workspace in pairs(workspace_displays) do
+        sbar.set(workspace, {
+            label = {
+                string = workspace,
+                color = workspace_icon_color(workspace)
+            },
+            background = workspace_number_background(workspace)
+        })
     end
 end
 
-local function delete_window_item(window_id, callback)
-    local existing_window = opened_windows[tostring(window_id)]
-    if (existing_window ~= nil) then
-        local item_name = window_item_name(existing_window.workspace, window_id)
-        opened_windows[tostring(window_id)] = nil
-        sbar.animate("tanh", 10, function()
-            sbar.set(item_name, {
-                padding_left = -28,
-                icon = {
-                    color = colors.transparent
-                }
-            })
-        end)
-        sbar.exec("sleep .1", function()
-            sbar.remove(item_name)
-            logger.info("Removing window item " .. window_id .. " (" .. existing_window["app-name"] .. ")")
-            if callback then callback() end
-        end)
-    else
+local function remove_window_item(window_id)
+    window_id = tostring(window_id)
+    local window = windows_by_id[window_id]
+    if window == nil then
         logger.warning("No opened window found for window item " .. window_id)
+        return
     end
 
-    -- Clear focus if this was the focused window
-    if currently_focused_window_id == tostring(window_id) then
-        currently_focused_window_id = nil
-    end
+    local item_name = window_item_name(window_id)
+    windows_by_id[window_id] = nil
+
+    sbar.remove(item_name)
+    logger.info("Removed window " .. window_id .. " (" .. window["app-name"] .. ")")
 end
 
 local function add_window_item(window)
     local window_id = tostring(window["window-id"])
-    if opened_windows[tostring(window_id)] then
-        logger.warning("Window item for window ID " .. window_id .. " already exists, skipping creation")
-        return window_id
+    local workspace = window.workspace
+    if not VISIBLE_WORKSPACES[workspace] then return end
+    if windows_by_id[window_id] then
+        logger.warning("Window " .. window_id .. " already exists")
+        return
     end
-    if not opened_windows[window_id] then
-        local workspace = window["workspace"]
-        local item_name = window_item_name(workspace, window_id)
-        local window_item = {
-            display      = bar_helper.get_display_id_for_sbar_item(window),
-            drawing      = true,
-            click_script = "/opt/homebrew/bin/aerospace focus --window-id " .. tostring(window_id),
-            padding_left = -28,
-            icon         = {
-                string        = app_icons[window["app-name"]] or app_icons["default"],
-                font          = settings.icons,
-                color         = colors.transparent,
-                padding_right = 0,
-                padding_left  = 4,
+
+    local item_name = window_item_name(window_id)
+    sbar.add("item", item_name, {
+        display = bar_helper.get_display_id_for_sbar_item(window),
+        drawing = false,
+        click_script = AEROSPACE_BIN .. " focus --window-id " .. window_id,
+        padding_left = 0,
+        padding_right = 0,
+        icon = {
+            string = app_icons[window["app-name"]] or app_icons.default,
+            font = window_icon_font(window),
+            color = window_icon_color(window),
+            padding_left = settings.workspace.app_padding,
+            padding_right = settings.workspace.app_label_gap
+        },
+        label = {
+            string = window_app_label(window),
+            drawing = true,
+            font = {
+                family = settings.font.text,
+                style = settings.font.style_map["Regular"],
+                size = settings.workspace.app_label_size
             },
-            label        = {
-                drawing = false
-            },
-            background   = {
-                drawing = false
-            }
-        }
-        sbar.add("item", item_name, window_item)
-        opened_windows[window_id] = window
-        bar_helper.move_item_after_other_item(item_name, workspace)
-        sbar.animate("tanh", 20, function()
-            sbar.set(item_name, {
-                padding_left = 4,
-                icon = {
-                    color = window_icon_color(
-                        window,
-                        workspace == currently_focused_workspace
-                            and window_id == currently_focused_window_id
-                    ),
-                },
-            })
-        end)
-    end
-end
+            color = window_icon_color(window),
+            padding_left = 0,
+            padding_right = settings.workspace.app_padding
+        },
+        background = workspace_app_background(window)
+    })
 
-
-local function update_focused_window(new_focused_window)
-    local new_focused_window_id = new_focused_window and tostring(new_focused_window["window-id"]) or nil
-    local current_focused_window_id = currently_focused_window_id and tostring(currently_focused_window_id) or nil
-    if new_focused_window_id == current_focused_window_id then
-        logger.debug("Focused window unchanged, no action needed")
-        return current_focused_window_id
-    end
-    if current_focused_window_id ~= nil and opened_windows[current_focused_window_id] ~= nil then
-        local previous_workspace = opened_windows[current_focused_window_id].workspace
-        sbar.set(window_item_name(previous_workspace, current_focused_window_id), {
-            icon = {
-                color = window_icon_color(opened_windows[current_focused_window_id], false)
-            }
-        })
-    end
-    if (new_focused_window_id ~= nil) then
-        sbar.set(window_item_name(new_focused_window["workspace"], new_focused_window_id), {
-            icon = {
-                color = window_icon_color(new_focused_window, true)
-            }
-        })
-        logger.debug("Focused window item " .. new_focused_window_id)
-    end
-    currently_focused_window_id = new_focused_window_id
-    return new_focused_window_id
-end
-
-local function init_window_items()
-    logger.startup("START - WINDOWS_INIT - nitializing window items")
-    return aerospace.query_all_windows()
-        :next(function(all_windows)
-            for _, window in pairs(all_windows) do
-                add_window_item(window)
-                logger.info("Added window " .. window["window-id"])
-            end
-            reconcile_workspace_windows()
-            return all_windows
-        end, handle_error)
+    windows_by_id[window_id] = window
+    return bar_helper.move_item_before_other_item(item_name, workspace_end_item_name(workspace))
         :next(function()
-            logger.success("SUCCESS - WINDOWS_INIT - Window items initialized")
-        end, function(err)
-            logger.error("ERROR - WINDOWS_INIT - Failed to initialize window items: " .. err)
+            sbar.set(item_name, { drawing = true })
+            return window
         end)
+end
+
+local function remove_closed_windows(current_windows)
+    local closed_ids = {}
+    for window_id in pairs(windows_by_id) do
+        if current_windows[window_id] == nil then
+            table.insert(closed_ids, window_id)
+        end
+    end
+    for _, window_id in ipairs(closed_ids) do
+        remove_window_item(window_id)
+    end
+end
+
+local function sync_window_items(current_windows)
+    remove_closed_windows(current_windows)
+    local pending_moves = {}
+
+    local current_window_ids = {}
+    for window_id in pairs(current_windows) do
+        table.insert(current_window_ids, window_id)
+    end
+    table.sort(current_window_ids, function(a, b) return tonumber(a) < tonumber(b) end)
+
+    for _, window_id in ipairs(current_window_ids) do
+        local window = current_windows[window_id]
+        local existing = windows_by_id[window_id]
+        if existing == nil then
+            local move = add_window_item(window)
+            if move then table.insert(pending_moves, move) end
+        elseif existing.workspace ~= window.workspace then
+            windows_by_id[window_id] = window
+            sbar.set(window_item_name(window_id), {
+                display = bar_helper.get_display_id_for_sbar_item(window)
+            })
+            local move = bar_helper.move_item_before_other_item(
+                window_item_name(window_id),
+                workspace_end_item_name(window.workspace)
+            )
+            if move then table.insert(pending_moves, move) end
+        elseif existing["monitor-appkit-nsscreen-screens-id"]
+            ~= window["monitor-appkit-nsscreen-screens-id"] then
+            windows_by_id[window_id] = window
+            sbar.set(window_item_name(window_id), {
+                display = bar_helper.get_display_id_for_sbar_item(window)
+            })
+        else
+            windows_by_id[window_id] = window
+        end
+    end
+
+    return deferred.all(pending_moves):next(function()
+        reconcile_window_items()
+        return current_windows
+    end, function(err)
+        handle_error(err)
+        reconcile_window_items()
+        return current_windows
+    end)
 end
 
 local function add_workspace_item(workspace_object)
     local workspace = workspace_object.workspace
-    local display_id = bar_helper.get_display_id_for_sbar_item(workspace_object)
+    local display = bar_helper.get_display_id_for_sbar_item(workspace_object)
 
-    local workspace_item = {
-        drawing       = true,
-        display       = display_id,
-        click_script  = "/opt/homebrew/bin/aerospace workspace " .. tostring(workspace),
-        icon          = {
-            string        = workspace,
-            font          = {
-                family = "FiraCode Nerd Font Mono",
-                size   = 14
-            },
-            color         = colors.white,
-            padding_left  = settings.workspace.icon_padding,
-            padding_right = settings.workspace.icon_padding
-        },
-        background    = {
+    sbar.add("space", workspace, {
+        drawing = true,
+        display = display,
+        click_script = AEROSPACE_BIN .. " workspace " .. workspace,
+        icon = {
             drawing = false
         },
-        label         = {
-            drawing = false
+        background = workspace_number_background(workspace),
+        label = {
+            string = workspace,
+            drawing = true,
+            font = { family = settings.font.text, size = 14 },
+            color = workspace_icon_color(workspace),
+            width = settings.workspace.number_width,
+            align = "center",
+            padding_left = 0,
+            padding_right = 0
         },
-        padding_left  = 0,
-        padding_right = settings.workspace.item_padding_right
-    }
-    sbar.add("space", workspace, workspace_item)
-    opened_workspaces[workspace] = display_id
-    rebuild_workspace_bracket(workspace, { workspace })
+        padding_left = 0,
+        padding_right = 0
+    })
+
+    local end_item_name = workspace_end_item_name(workspace)
+    sbar.add("item", end_item_name, {
+        display = display,
+        width = settings.workspace.group_margin,
+        icon = { drawing = false },
+        label = { drawing = false },
+        background = { drawing = false },
+        padding_left = 0,
+        padding_right = 0
+    })
+    bar_helper.move_item_after_other_item(end_item_name, workspace)
+
+    workspace_displays[workspace] = display
 end
 
-local function update_focused_workspace(workspace, previously_focused_workspace)
-    logger.info("Updating focused workspace to " .. workspace)
-    if workspace == previously_focused_workspace then
-        logger.warning("Focused workspace unchanged, no action needed")
-        return
-    end
-    currently_focused_workspace = workspace
-    if previously_focused_workspace ~= nil then
-        logger.debug("Unfocusing workspace item " .. previously_focused_workspace)
-        sbar.animate("tanh", 10, function()
-            set_workspace_visual_state(previously_focused_workspace, false)
-        end)
-    end
-    sbar.animate("tanh", 10, function()
-        set_workspace_visual_state(workspace, true)
-    end)
+local function sync_focused_workspace(workspace)
+    if workspace == nil or workspace == focused_workspace then return workspace end
+    focused_workspace = workspace
+    logger.info("Focused workspace is now " .. workspace)
+    reconcile_window_items()
     return workspace
 end
 
-local function focus_active_workspace_item()
-    return aerospace.query_focused_workspace()
-        :next(function(workspace) return workspace.workspace end)
-        :next(update_focused_workspace)
+local function sync_state(next_focused_workspace)
+    if next_focused_workspace ~= nil then
+        pending_focused_workspace = next_focused_workspace
+    end
+
+    state_sync_generation = state_sync_generation + 1
+    local generation = state_sync_generation
+
+    return aerospace.query_all_windows()
+        :next(function(windows)
+            if generation ~= state_sync_generation then return windows end
+            return aerospace.query_focused_window()
+                :next(function(window)
+                    if generation ~= state_sync_generation then return windows end
+                    focused_app_key = window and window_app_key(window) or nil
+                    return sync_window_items(windows)
+                end)
+        end)
+        :next(function(windows)
+            if generation ~= state_sync_generation then return windows end
+
+            local workspace = pending_focused_workspace
+            pending_focused_workspace = nil
+            if workspace ~= nil then sync_focused_workspace(workspace) end
+            return windows
+        end)
 end
 
 local function init_workspace_items()
     logger.startup("START - WORKSPACE_INIT - Initializing workspace items")
 
     return aerospace.query_all_workspaces()
-        :next(function(all_workspaces)
-            local sorted_workspaces = {}
-            for _, workspace_object in pairs(all_workspaces) do
-                if visible_workspaces[workspace_object.workspace] then
-                    table.insert(sorted_workspaces, workspace_object)
+        :next(function(workspaces)
+            local visible = {}
+            for _, workspace in pairs(workspaces) do
+                if VISIBLE_WORKSPACES[workspace.workspace] then
+                    table.insert(visible, workspace)
                 end
             end
-            table.sort(sorted_workspaces, function(a, b) return a.workspace < b.workspace end)
-            for _, workspace_object in ipairs(sorted_workspaces) do
-                add_workspace_item(workspace_object)
-                logger.info("Added workspace " .. workspace_object.workspace)
+            table.sort(visible, function(a, b) return a.workspace < b.workspace end)
+
+            for _, workspace in ipairs(visible) do
+                add_workspace_item(workspace)
             end
         end, handle_error)
-        :next(focus_active_workspace_item)
-        --:next(update_workspaces_padding)
-        :next(function()
+        :next(aerospace.query_focused_workspace)
+        :next(function(workspace)
+            sync_focused_workspace(workspace and workspace.workspace or nil)
             logger.success("SUCCESS - WORKSPACE_INIT - Workspace items initialized")
-        end, function(err)
-            logger.error("ERROR - WOKSPACE_INIT - Failed to initialize workspace items: " .. err)
-        end)
+        end, handle_error)
 end
 
-local function update_workspace_display(workspace_objects)
-    for _, workspace_object in pairs(workspace_objects) do
-        local workspace = workspace_object.workspace
-        if not visible_workspaces[workspace] then goto continue end
-        local existing_display_id = opened_workspaces[workspace]
-        local new_display_id = bar_helper.get_display_id_for_sbar_item(workspace_object)
-        if not new_display_id then
-            logger.warning("Cannot determine new display ID for workspace " .. workspace)
-            return nil
-        end
-
-        if existing_display_id ~= new_display_id then
-            logger.success("Display ID changed from " ..
-                tostring(existing_display_id) .. " to " .. tostring(new_display_id))
-
-            logger.success("Setting workspace object display")
-            sbar.set(workspace, {
-                display = new_display_id
-            })
-            opened_workspaces[workspace] = new_display_id
-
-            logger.success("Updating windows for workspace " .. workspace)
-            for window_id, window in pairs(opened_windows) do
-                if window["workspace"] == workspace then
-                    logger.debug("Moving window " .. window_id .. " to display " .. new_display_id)
-                    sbar.set(window_item_name(workspace, window_id), {
-                        display = new_display_id
-                    })
-                end
-            end
-
-            logger.debug("Finished processing workspace " .. workspace)
-        end
-        ::continue::
-    end
-
-    logger.debug("update_workspace_display completed")
+local function init_window_items()
+    logger.startup("START - WINDOWS_INIT - Initializing window items")
+    return sync_state()
+        :next(function()
+            logger.success("SUCCESS - WINDOWS_INIT - Window items initialized")
+        end, handle_error)
 end
 
-local function remove_closed_windows(windows)
-    for window_id, _ in pairs(opened_windows) do
-        if windows[tostring(window_id)] == nil then
-            delete_window_item(tostring(window_id))
+local function move_workspace_items(workspace_object)
+    local workspace = workspace_object.workspace
+    if not VISIBLE_WORKSPACES[workspace] then return end
+
+    local display = bar_helper.get_display_id_for_sbar_item(workspace_object)
+    if display == nil then
+        logger.warning("Cannot determine display for workspace " .. workspace)
+        return
+    end
+    if display == workspace_displays[workspace] then return end
+
+    sbar.set(workspace, { display = display })
+    sbar.set(workspace_end_item_name(workspace), { display = display })
+    workspace_displays[workspace] = display
+    for window_id, window in pairs(windows_by_id) do
+        if window.workspace == workspace then
+            sbar.set(window_item_name(window_id), { display = display })
         end
     end
-    return windows
 end
 
-local function update_windows(windows)
-    logger.info("Reload windows")
-    remove_closed_windows(windows)
-    for window_id, window in pairs(windows) do
-        local existing_window = opened_windows[tostring(window_id)]
-        if not existing_window then
-            add_window_item(window)
-        elseif existing_window.workspace ~= window.workspace
-            or existing_window["monitor-appkit-nsscreen-screens-id"] ~= window["monitor-appkit-nsscreen-screens-id"] then
-            delete_window_item(tostring(window_id), function()
-                add_window_item(window)
-                reconcile_workspace_windows()
-            end)
-        end
-        if (currently_focused_window_id == tostring(window_id)) then
-            update_focused_window(window)
-        end
+local function sync_workspace_displays(workspaces)
+    for _, workspace in pairs(workspaces) do
+        move_workspace_items(workspace)
     end
-    reconcile_workspace_windows()
-    return windows
+    logger.success("Workspace display assignments updated")
 end
 
 local function setup_observers()
-    logger.startup("START - LISERNERS_INIT - Setting up event listeners")
-    local space_window_observer = sbar.add("item", {
-        drawing = false,
-        updates = true
-    })
+    logger.startup("START - LISTENERS_INIT - Setting up event listeners")
+    local observer = sbar.add("item", { drawing = false, updates = true })
 
-    space_window_observer:subscribe("aerospace_workspace_change",
-        function(env)
-            logger.startup("AEROSPACE_WORKSPACE_CHANGE")
-            local new_focused_workspace = update_focused_workspace(env.FOCUSED, env.PREVIOUSLY_FOCUSED)
-            logger.success("AEROSPACE_WORKSPACE_CHANGE - Focused workspace is now " .. (new_focused_workspace or "nil"))
-        end)
+    observer:subscribe("aerospace_workspace_change", function(env)
+        return sync_state(env.FOCUSED)
+    end)
 
-    space_window_observer:subscribe("aerospace_focus_change",
-        function(env)
-            logger.startup("AEROSPACE_FOCUS_CHANGE")
-            logger.success(inspect(env))
-            return aerospace.query_all_windows()
-                :next(update_windows)
-                --   :next(focus_active_window)
-                --  :next(update_workspaces_padding)
-                :next(function()
-                    logger.success("AEROSPACE_FOCUS_CHANGE - Focus change handling completed")
-                end, handle_error)
-            --[[
-            return sync_workspace_windows(currently_focused_workspace)
-                :next(focus_active_window_item)
-                :next(function()
-                    return sync_workspace_windows(currently_focused_workspace)
-                end)
-                :next(function() logger.success("AEROSPACE_FOCUS_CHANGE - Focus change handling completed") end,
-                    handle_error) ]]
-        end)
+    observer:subscribe("aerospace_focus_change", function()
+        return sync_state()
+            :next(function()
+                logger.success("Focus change synchronized")
+            end, handle_error)
+    end)
 
+    observer:subscribe("workspace_changed_monitor", function()
+        return aerospace.query_all_workspaces()
+            :next(sync_workspace_displays, handle_error)
+    end)
 
-    space_window_observer:subscribe("workspace_changed_monitor",
-        function()
-            logger.startup("WORKSPACE_CHANGED_MONITOR")
-            return aerospace.query_all_workspaces()
-                :next(update_workspace_display, handle_error)
-                --   :next(update_workspaces_padding)
-                :next(function(workspace)
-                    logger.success("WORKSPACE_CHANGED_MONITOR - Monitor change handling completed \
-         Workspace " .. workspace .. " moved to " .. (opened_workspaces[workspace] or "unknown monitor"))
-                end)
-        end)
-
-    logger.success("SUCCESS - LISERNERS_INIT - Event listeners set up")
+    logger.success("SUCCESS - LISTENERS_INIT - Event listeners set up")
 end
 
 local function run()
-    logger.startup("Starting spaces and windows items configuration")
+    logger.startup("Starting workspace configuration")
     return init_workspace_items()
         :next(init_window_items)
-        --  :next(update_workspaces_padding)
         :next(setup_observers, handle_error)
 end
 
-return run()
+return { run = run }

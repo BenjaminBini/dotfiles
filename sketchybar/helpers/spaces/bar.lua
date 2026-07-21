@@ -5,6 +5,10 @@ local function move_item_after_other_item(item_name, other_item_name)
     return exec("sketchybar --move " .. item_name .. " after " .. other_item_name)
 end
 
+local function move_item_before_other_item(item_name, other_item_name)
+    return exec("sketchybar --move " .. item_name .. " before " .. other_item_name)
+end
+
 local function get_display_id_for_monitor_id(monitor_id)
     local displays_items = sbar.query("displays")
     for _, display in pairs(displays_items) do
@@ -24,5 +28,6 @@ end
 
 return {
     move_item_after_other_item   = move_item_after_other_item,
+    move_item_before_other_item  = move_item_before_other_item,
     get_display_id_for_sbar_item = get_display_id_for_sbar_item,
 }
