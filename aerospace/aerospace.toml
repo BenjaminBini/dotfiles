@@ -4,9 +4,6 @@ persistent-workspaces = ['0', '1', '2', '3', '4']
 
 start-at-login = true
 
-# Native AltTab-backed window-switcher panel is disabled for now (see focus-app-window.sh).
-# after-startup-command = ['exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh warm']
-
 # Path to the sketchybar executableta
 # after-startup-command = ['exec-and-forget sketchybar', 'move-workspace-to-monitor --workspace W 3', 'move-workspace-to-monitor --workspace M 3']
 exec-on-workspace-change =  ['/bin/bash', '-c', 'sketchybar --trigger aerospace_workspace_change FOCUSED=$AEROSPACE_FOCUSED_WORKSPACE PREVIOUSLY_FOCUSED=$AEROSPACE_PREV_WORKSPACE']
@@ -119,9 +116,11 @@ accordion-padding = 0
 
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#focus
-    # Navigate the tabbed AltTab-backed switcher: windows vertically, apps horizontally.
-    # ctrl-cmd-alt-up = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh up'
-    # ctrl-cmd-alt-down = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh down'
+    # Hyper (ctrl-cmd-alt): left/right cycles apps in the workspace, up/down cycles
+    # windows of the focused app. Both focus immediately; a sketchybar popup above
+    # the focused app's bar item shows the window list (see items/spaces/spaces.lua).
+    ctrl-cmd-alt-up = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh up'
+    ctrl-cmd-alt-down = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh down'
     ctrl-cmd-alt-left = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-workspace-app.sh left'
     ctrl-cmd-alt-right = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-workspace-app.sh right'
     ctrl-cmd-alt-back = 'workspace 0'
