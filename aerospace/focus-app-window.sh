@@ -1,46 +1,51 @@
 #!/bin/bash
-# Navigate the AltTab-backed app/window switcher.
-# Usage: focus-app-window.sh up|down|left|right|warm
+# Cycle focus between windows of the currently focused app in the current
+# workspace, ordered like the SketchyBar strip (ascending window-id).
+# Usage: focus-app-window.sh up|down
 set -euo pipefail
 
-script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-navigation_source="$script_dir/window-switcher-navigation.swift"
-tab_layout_source="$script_dir/window-switcher-tab-layout.swift"
-panel_source="$script_dir/window-switcher-panel.swift"
-panel_binary="${TMPDIR:-/tmp}/aerospace-window-switcher-panel-${UID}"
-panel_log="${TMPDIR:-/tmp}/aerospace-window-switcher-panel-${UID}.log"
-alttab_binary="/Applications/AltTab.app/Contents/MacOS/AltTab"
-
-notify_missing_alttab() {
-    printf 'window switcher: AltTab is required at %s\n' "$alttab_binary" >&2
-    /usr/bin/osascript -e 'display notification "Install AltTab in /Applications to use directional app/window navigation." with title "Window Switcher"' >/dev/null 2>&1 || true
-}
-
-build_panel() {
-    if [ ! -x "$panel_binary" ] || [ "$navigation_source" -nt "$panel_binary" ] || [ "$tab_layout_source" -nt "$panel_binary" ] || [ "$panel_source" -nt "$panel_binary" ]; then
-        local build_binary="${panel_binary}.build.$$"
-        swiftc -O "$navigation_source" "$tab_layout_source" "$panel_source" -o "$build_binary"
-        mv -f "$build_binary" "$panel_binary"
-    fi
-}
-
-if [ ! -x "$alttab_binary" ]; then
-    notify_missing_alttab >>"$panel_log" 2>&1
-    exit 69
-fi
-
-if [ "${1:-}" = warm ]; then
-    build_panel >>"$panel_log" 2>&1
-    exit 0
-fi
-
 case "${1:-}" in
-    up|down|left|right) direction=$1 ;;
+    up|down) direction=$1 ;;
     *)
-        printf 'usage: %s up|down|left|right|warm\n' "$0" >&2
+        printf 'usage: %s up|down\n' "$0" >&2
         exit 64
         ;;
 esac
 
-build_panel >>"$panel_log" 2>&1
-exec "$panel_binary" "$direction" >>"$panel_log" 2>&1
+AEROSPACE_BIN=/opt/homebrew/bin/aerospace
+
+# Get the focused app name
+focused_app=$("$AEROSPACE_BIN" list-windows --focused --format '%{app-name}' 2>/dev/null || true)
+
+# Collect all windows of the focused app, sorted by window-id
+window_ids=()
+while IFS=$'\t' read -r id name; do
+    [ -z "$id" ] && continue
+    # Only include windows from the focused app
+    [ "$name" = "$focused_app" ] || continue
+    window_ids+=("$id")
+done < <("$AEROSPACE_BIN" list-windows --workspace focused --format '%{window-id}%{tab}%{app-name}' | sort -t $'\t' -k1,1n)
+
+count=${#window_ids[@]}
+[ "$count" -eq 0 ] && exit 0
+
+# Find the index of the currently focused window
+focused_id=$("$AEROSPACE_BIN" list-windows --focused --format '%{window-id}' 2>/dev/null || true)
+
+index=-1
+for i in "${!window_ids[@]}"; do
+    if [ "${window_ids[$i]}" = "$focused_id" ]; then
+        index=$i
+        break
+    fi
+done
+[ "$index" -eq -1 ] && index=0
+
+# Calculate the next index with wrapping
+if [ "$direction" = down ]; then
+    next=$(( (index + 1) % count ))
+else
+    next=$(( (index - 1 + count) % count ))
+fi
+
+exec "$AEROSPACE_BIN" focus --window-id "${window_ids[$next]}"
