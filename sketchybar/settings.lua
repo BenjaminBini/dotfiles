@@ -58,8 +58,7 @@ return {
         app_labels = {
             ["Firefox Nightly"] = "Nightly",
             ["Activity Monitor"] = "Monitor",
-            ["System Settings"] = "Settings",
-            ["Microsoft Edge"] = "Edge"
+            ["System Settings"] = "Settings"
         },
         inactive_window_alpha = 0.65,
         inactive_alpha = 0.82,

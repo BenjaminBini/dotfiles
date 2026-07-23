@@ -53,7 +53,7 @@ end
 
 local function window_app_label(window)
     local app_name = window["app-name"]
-    return settings.workspace.app_labels[app_name] or app_name
+    return settings.workspace.app_labels[app_name] or (app_name:gsub("^Microsoft ", ""))
 end
 
 local function workspace_icon_color(workspace)
