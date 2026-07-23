@@ -16,7 +16,7 @@ AEROSPACE_BIN=/opt/homebrew/bin/aerospace
 
 # Run both independent aerospace queries concurrently; each is a separate IPC
 # round-trip (~40-70ms), so overlapping them roughly halves the wait before
-# the popup-update trigger and the real focus call below.
+# the focus call below.
 # (The script ends in `exec`, which skips EXIT traps, so temp files are
 # removed explicitly below rather than via trap.)
 workspace_windows_file=$(mktemp)
@@ -66,9 +66,5 @@ else
 fi
 
 next_id=${window_ids[$next]}
-
-# Update sketchybar's popup immediately; the real focus change below still
-# fires aerospace_focus_change afterward as the authoritative resync.
-sketchybar --trigger window_focus_predicted WINDOW_ID="$next_id" &
 
 exec "$AEROSPACE_BIN" focus --window-id "$next_id"
