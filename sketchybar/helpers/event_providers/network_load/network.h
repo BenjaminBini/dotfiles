@@ -20,6 +20,8 @@ struct network {
 
   int up;
   int down;
+  double up_bps;
+  double down_bps;
   enum unit up_unit, down_unit;
 };
 
@@ -62,6 +64,9 @@ static inline void network_update(struct network* net) {
                         / time_scale;
   double delta_obytes = (double)(net->data.ifmd_data.ifi_obytes - obytes_nm1)
                         / time_scale;
+
+  net->down_bps = delta_ibytes;
+  net->up_bps = delta_obytes;
 
   double exponent_ibytes = log10(delta_ibytes);
   double exponent_obytes = log10(delta_obytes);

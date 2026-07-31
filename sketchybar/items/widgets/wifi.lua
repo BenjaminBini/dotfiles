@@ -8,53 +8,71 @@ sbar.exec(
     "killall network_load >/dev/null; ~/.config/sketchybar/helpers/event_providers/network_load/bin/network_load en0 network_update 2.0")
 
 local popup_width = 250
+local graph_width = 66
+local graph_peak_decay = 0.92
+local upload_peak = 1
+local download_peak = 1
 
-local wifi_up = sbar.add("item", "widgets.wifi1", {
-    position = "right",
-    padding_left = -5,
-    width = 0,
-    icon = {
-        padding_right = 0,
-        font = {
-            style = settings.font.style_map["Bold"],
-            size = 9.0
-        },
-        string = icons.wifi.upload
-    },
-    label = {
-        font = {
-            family = settings.font.numbers,
-            style = settings.font.style_map["Bold"],
-            size = 9.0
-        },
-        color = colors.red,
-        string = "??? Bps"
-    },
-    y_offset = 4
-})
+local function format_rate(bytes_per_second)
+    local units = { "B/s", "kB/s", "MB/s", "GB/s" }
+    local value = math.max(0, bytes_per_second or 0)
+    local unit = 1
 
-local wifi_down = sbar.add("item", "widgets.wifi2", {
-    position = "right",
-    padding_left = -5,
-    icon = {
-        padding_right = 0,
-        font = {
-            style = settings.font.style_map["Bold"],
-            size = 9.0
+    while value >= 1000 and unit < #units do
+        value = value / 1000
+        unit = unit + 1
+    end
+
+    if value >= 100 or unit == 1 then
+        return string.format("%.0f %s", value, units[unit])
+    end
+    return string.format("%.1f %s", value, units[unit])
+end
+
+local function graph_value(rate, peak)
+    peak = math.max(rate, peak * graph_peak_decay, 1)
+    return math.min(rate / peak, 1), peak
+end
+
+local function network_graph(name, icon, color)
+    return sbar.add("graph", name, graph_width, {
+        position = "right",
+        graph = {
+            color = color
         },
-        string = icons.wifi.download
-    },
-    label = {
-        font = {
-            family = settings.font.numbers,
-            style = settings.font.style_map["Bold"],
-            size = 9.0
+        background = {
+            height = 22,
+            color = { alpha = 0 },
+            border_color = { alpha = 0 },
+            drawing = true
         },
-        color = colors.blue,
-        string = "??? Bps"
-    },
-    y_offset = -4
-})
+        icon = {
+            padding_right = 2,
+            font = {
+                style = settings.font.style_map["Bold"],
+                size = 11.0
+            },
+            string = icon
+        },
+        label = {
+            string = "0 B/s",
+            color = colors.white,
+            font = {
+                family = settings.font.numbers,
+                style = settings.font.style_map["Bold"],
+                size = 11.0
+            },
+            align = "right",
+            padding_right = 0,
+            width = 0
+        },
+        padding_left = 2,
+        padding_right = 7
+    })
+end
+
+local wifi_up = network_graph("widgets.wifi1", icons.wifi.upload, colors.red)
+local wifi_down = network_graph("widgets.wifi2", icons.wifi.download, colors.blue)
 
 local wifi = sbar.add("item", "widgets.wifi.padding", {
     position = "right",
@@ -163,24 +181,40 @@ sbar.add("item", {
 })
 
 wifi_up:subscribe("network_update", function(env)
-    local up_color = (env.upload == "000 Bps") and colors.grey or colors.red
-    local down_color = (env.download == "000 Bps") and colors.grey or colors.blue
+    local upload = tonumber(env.upload_bps) or 0
+    local download = tonumber(env.download_bps) or 0
+    local upload_value
+    local download_value
+    upload_value, upload_peak = graph_value(upload, upload_peak)
+    download_value, download_peak = graph_value(download, download_peak)
+
+    wifi_up:push({ upload_value })
+    wifi_down:push({ download_value })
+
+    local up_color = upload < 1 and colors.grey or colors.red
+    local down_color = download < 1 and colors.grey or colors.blue
     wifi_up:set({
+        graph = {
+            color = up_color
+        },
         icon = {
             color = up_color
         },
         label = {
-            string = env.upload,
-            color = up_color
+            string = format_rate(upload),
+            color = colors.white
         }
     })
     wifi_down:set({
+        graph = {
+            color = down_color
+        },
         icon = {
             color = down_color
         },
         label = {
-            string = env.download,
-            color = down_color
+            string = format_rate(download),
+            color = colors.white
         }
     })
 end)

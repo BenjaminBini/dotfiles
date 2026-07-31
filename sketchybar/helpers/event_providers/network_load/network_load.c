@@ -25,12 +25,14 @@ int main (int argc, char** argv) {
     // Prepare the event message
     snprintf(trigger_message,
              512,
-             "--trigger '%s' upload='%03d%s' download='%03d%s'",
+             "--trigger '%s' upload='%03d%s' download='%03d%s' upload_bps='%.0f' download_bps='%.0f'",
              argv[2],
              network.up,
              unit_str[network.up_unit],
              network.down,
-             unit_str[network.down_unit]);
+             unit_str[network.down_unit],
+             network.up_bps,
+             network.down_bps);
 
     // Trigger the event
     sketchybar(trigger_message);
