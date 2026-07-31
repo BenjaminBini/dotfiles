@@ -113,7 +113,7 @@ The script should do this: \(ai.prompt)</string>
 	<key>Default Bookmark Guid</key>
 	<string>3413A4A0-424D-408D-845B-ECF28FA6D27C</string>
 	<key>Default Browser Profile Guid</key>
-	<string>3A9DFE33-29FA-418D-A195-23F8B6680F00</string>
+	<string>0385058C-88CE-4954-BB1A-819F745364FA</string>
 	<key>DimBackgroundWindows</key>
 	<false/>
 	<key>DimInactiveSplitPanes</key>
@@ -5577,7 +5577,7 @@ The script should do this: \(ai.prompt)</string>
 				<real>0.99697142839431763</real>
 			</dict>
 			<key>Mouse Reporting</key>
-			<true/>
+			<false/>
 			<key>Movement Keys Scroll Outside Interactive Apps</key>
 			<true/>
 			<key>Name</key>
