@@ -6,6 +6,9 @@ local settings = require("settings")
 local POPUP_ROW_CAPACITY = 16
 local popup_rows = {}
 local popup_anchor_item = nil
+-- Bumped on every show/hide so a pending sbar.delay callback knows it's stale
+-- (sbar.delay has no cancel — same token pattern media.lua uses).
+local idle_generation = 0
 
 local function popup_row_name(index)
     return "spaces.popup.row." .. index
@@ -31,10 +34,23 @@ local function init()
 end
 
 local function hide()
+    idle_generation = idle_generation + 1
     if popup_anchor_item ~= nil then
         sbar.set(popup_anchor_item, { popup = { drawing = false } })
         popup_anchor_item = nil
     end
+end
+
+-- Restart the inactivity timer: hide the popup after popup_idle_timeout seconds
+-- unless another show() bumps the generation first.
+local function schedule_idle_hide()
+    local timeout = settings.workspace.popup_idle_timeout
+    if timeout == nil or timeout <= 0 then return end
+    idle_generation = idle_generation + 1
+    local generation = idle_generation
+    sbar.delay(timeout, function()
+        if generation == idle_generation then hide() end
+    end)
 end
 
 -- Given the focused app's ordered window list, the focused window id, and the
@@ -74,6 +90,7 @@ local function update_focus_popup(windows, focused_window_id, anchor_item)
     end
 
     sbar.set(anchor_item, { popup = { drawing = true } })
+    schedule_idle_hide()
 end
 
 -- Recompute and repaint (or hide) the popup for the currently focused app,

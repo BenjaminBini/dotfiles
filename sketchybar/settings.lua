@@ -58,10 +58,15 @@ return {
         app_labels = {
             ["Firefox Nightly"] = "Nightly",
             ["Activity Monitor"] = "Monitor",
-            ["System Settings"] = "Settings"
+            ["System Settings"] = "Settings",
+            ["Karabiner-EventViewer"] = "Karabiner EV",
+            ["T3 Code (Alpha)"] = "T3 Code",
+            ["Google Chrome"] = "Chrome"
         },
-        inactive_window_alpha = 0.65,
         inactive_alpha = 0.82,
+        -- Auto-hide the window-list popup after this many seconds with no focus
+        -- change. 0 disables the timeout (popup stays until the app has one window).
+        popup_idle_timeout = 3,
         app_icon = {
             family = "sketchybar-app-font",
             style = "Regular",

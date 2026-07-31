@@ -28,6 +28,60 @@ local function with_alpha(color, alpha)
     return (color & 0x00ffffff) | (math.floor(alpha * 255.0) << 24)
 end
 
+local function srgb_to_linear(channel)
+    channel = channel / 255
+    if channel <= 0.04045 then return channel / 12.92 end
+    return ((channel + 0.055) / 1.055) ^ 2.4
+end
+
+local function relative_luminance(color)
+    local red = (color >> 16) & 0xff
+    local green = (color >> 8) & 0xff
+    local blue = color & 0xff
+    return 0.2126 * srgb_to_linear(red)
+        + 0.7152 * srgb_to_linear(green)
+        + 0.0722 * srgb_to_linear(blue)
+end
+
+local function contrast_ratio(first, second)
+    local lighter = math.max(relative_luminance(first), relative_luminance(second))
+    local darker = math.min(relative_luminance(first), relative_luminance(second))
+    return (lighter + 0.05) / (darker + 0.05)
+end
+
+-- Raise dark colors to a reference contrast without replacing their hue. The
+-- binary search finds the smallest sRGB blend toward white that reaches the
+-- floor, while preserving the original alpha channel.
+local function ensure_minimum_contrast(color, reference, background)
+    local minimum = contrast_ratio(reference, background)
+    if contrast_ratio(color, background) >= minimum then return color end
+
+    local alpha = color & 0xff000000
+    local red = (color >> 16) & 0xff
+    local green = (color >> 8) & 0xff
+    local blue = color & 0xff
+    local low = 0
+    local high = 1
+
+    for _ = 1, 16 do
+        local blend = (low + high) / 2
+        local adjusted = alpha
+            | (math.floor(red + (255 - red) * blend + 0.5) << 16)
+            | (math.floor(green + (255 - green) * blend + 0.5) << 8)
+            | math.floor(blue + (255 - blue) * blend + 0.5)
+        if contrast_ratio(adjusted, background) >= minimum then
+            high = blend
+        else
+            low = blend
+        end
+    end
+
+    return alpha
+        | (math.floor(red + (255 - red) * high + 0.5) << 16)
+        | (math.floor(green + (255 - green) * high + 0.5) << 8)
+        | math.floor(blue + (255 - blue) * high + 0.5)
+end
+
 local crt = {
     screen = to0xAARRGGBB("#050905"),
     phosphor = to0xAARRGGBB("#7AFF5C"),
@@ -124,6 +178,8 @@ return {
         ["Zed"] = to0xAARRGGBB("#E8E8E8")
     },
     crt = crt,
+    contrast_ratio = contrast_ratio,
+    ensure_minimum_contrast = ensure_minimum_contrast,
     with_alpha = with_alpha,
     white = crt.phosphor,
     dark = to0xAARRGGBB("#222222"),

@@ -10,6 +10,7 @@ local settings = require("settings")
 
 local AEROSPACE_BIN = "/opt/homebrew/bin/aerospace"
 local VISIBLE_WORKSPACES = { ["0"] = true, ["1"] = true, ["2"] = true, ["3"] = true, ["4"] = true }
+local MINIMUM_APP_COLOR = colors.app_icon_colors["Spotify"]
 
 local focused_app_key = nil
 local focused_window_id = nil
@@ -38,8 +39,7 @@ end
 
 local function window_icon_color(window)
     local color = colors.app_icon_colors[window["app-name"]] or colors.grey
-    if window.workspace == focused_workspace then return color end
-    return colors.with_alpha(color, settings.workspace.inactive_window_alpha)
+    return colors.ensure_minimum_contrast(color, MINIMUM_APP_COLOR, colors.crt.screen)
 end
 
 local function window_icon_font(window)
@@ -410,6 +410,13 @@ local function setup_observers()
             :next(function()
                 logger.success("Focus change synchronized")
             end, handle_error)
+    end)
+
+    -- Hammerspoon fires this the moment the hyper combo is released, so the
+    -- window-list popup disappears as soon as you stop navigating.
+    sbar.add("event", "spaces_popup_hide")
+    observer:subscribe("spaces_popup_hide", function()
+        popup.hide()
     end)
 
     observer:subscribe("workspace_changed_monitor", function()
