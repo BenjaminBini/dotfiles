@@ -10,8 +10,12 @@ sbar.exec(
 local popup_width = 250
 local graph_width = 66
 local graph_peak_decay = 0.92
+-- ponytail: exponential moving average; raise toward 1 for a snappier graph, lower for smoother
+local graph_smoothing = 0.4
 local upload_peak = 1
 local download_peak = 1
+local upload_smoothed = 0
+local download_smoothed = 0
 
 local function format_rate(bytes_per_second)
     local units = { "B/s", "kB/s", "MB/s", "GB/s" }
@@ -29,9 +33,10 @@ local function format_rate(bytes_per_second)
     return string.format("%.1f %s", value, units[unit])
 end
 
-local function graph_value(rate, peak)
+local function graph_value(rate, peak, smoothed)
     peak = math.max(rate, peak * graph_peak_decay, 1)
-    return math.min(rate / peak, 1), peak
+    local value = math.min(rate / peak, 1)
+    return smoothed + graph_smoothing * (value - smoothed), peak
 end
 
 local function network_graph(name, icon, color)
@@ -183,13 +188,11 @@ sbar.add("item", {
 wifi_up:subscribe("network_update", function(env)
     local upload = tonumber(env.upload_bps) or 0
     local download = tonumber(env.download_bps) or 0
-    local upload_value
-    local download_value
-    upload_value, upload_peak = graph_value(upload, upload_peak)
-    download_value, download_peak = graph_value(download, download_peak)
+    upload_smoothed, upload_peak = graph_value(upload, upload_peak, upload_smoothed)
+    download_smoothed, download_peak = graph_value(download, download_peak, download_smoothed)
 
-    wifi_up:push({ upload_value })
-    wifi_down:push({ download_value })
+    wifi_up:push({ upload_smoothed })
+    wifi_down:push({ download_smoothed })
 
     local up_color = upload < 1 and colors.grey or colors.red
     local down_color = download < 1 and colors.grey or colors.blue

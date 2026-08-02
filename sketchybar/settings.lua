@@ -60,7 +60,8 @@ return {
             ["Activity Monitor"] = "Monitor",
             ["System Settings"] = "Settings",
             ["Karabiner-EventViewer"] = "Karabiner EV",
-            ["T3 Code (Alpha)"] = "T3 Code",
+            ["Karabiner-Elements"] = "Karabiner",
+            ["T3 Code (Nightly)"] = "T3 Code",
             ["Google Chrome"] = "Chrome"
         },
         inactive_alpha = 0.82,
