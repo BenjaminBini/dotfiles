@@ -82,7 +82,7 @@ accordion-padding = 0
     'closingPar' = 'minus'
 
 
-# 'main' binding mode declaration
+# 'main' binding mode declaration/
 # See: https://nikitabobko.github.io/AeroSpace/guide#binding-modes
 # 'main' binding mode must be always presented
 # Fallback value (if you omit the key): mode.main.binding = {}
@@ -118,10 +118,14 @@ accordion-padding = 0
     # See: https://nikitabobko.github.io/AeroSpace/commands#focus
     # Hyper (ctrl-cmd-alt): left/right cycles apps in the workspace, up/down cycles
     # windows of the focused app. Both focus immediately.
-    ctrl-cmd-alt-up = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh up'
-    ctrl-cmd-alt-down = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh down'
-    ctrl-cmd-alt-left = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-workspace-app.sh left'
-    ctrl-cmd-alt-right = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-workspace-app.sh right'
+    # hyper+up/down belongs to Hammerspoon (cycles every open window, with an
+    # overlay listing them) — see ~/.hammerspoon/init.lua cycleAllWindows.
+    # ctrl-cmd-alt-up = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh up'
+    # ctrl-cmd-alt-down = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-app-window.sh down'
+    # hyper+left/right belongs to Hammerspoon: focus the neighbouring window on
+    # this monitor — see ~/.hammerspoon/init.lua focusHorizontally.
+    # ctrl-cmd-alt-left = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-workspace-app.sh left'
+    # ctrl-cmd-alt-right = 'exec-and-forget /Users/benjaminbini/dev/projects/dotfiles/aerospace/focus-workspace-app.sh right'
     ctrl-cmd-alt-back = 'workspace 0'
     cmd-alt-ctrl-shift-left = 'move left'
     cmd-alt-ctrl-shift-down = 'move down'
@@ -138,9 +142,11 @@ accordion-padding = 0
 
     # See: htDtps://nikitabobko.github.io/AeroSpace/commands@#
     ctrl-cmd-alt-0 = 'workspace 0'
-    ctrl-cmd-alt-1 = 'workspace 1'
-    ctrl-cmd-alt-2 = 'workspace 2'
-    ctrl-cmd-alt-3 = 'workspace 3'
+    # 1/2/3 belong to Hammerspoon: focus monitor by position (left to right).
+    # See ~/.hammerspoon/init.lua focusMonitor.
+    # ctrl-cmd-alt-1 = 'workspace 1'
+    # ctrl-cmd-alt-2 = 'workspace 2'
+    # ctrl-cmd-alt-3 = 'workspace 3'
     ctrl-cmd-alt-4 = 'workspace 4'
     ctrl-cmd-alt-dollar = ['focus-back-and-forth'] # Focus back and forth
 
@@ -157,9 +163,11 @@ accordion-padding = 0
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#move-node-to-workspace
     ctrl-cmd-alt-shift-0 = 'move-node-to-workspace --focus-follows-window 0'
-    ctrl-cmd-alt-shift-1 = 'move-node-to-workspace --focus-follows-window 1'
-    ctrl-cmd-alt-shift-2 = 'move-node-to-workspace --focus-follows-window 2'
-    ctrl-cmd-alt-shift-3 = 'move-node-to-workspace --focus-follows-window 3'
+    # 1/2/3 belong to Hammerspoon: send the focused window to that monitor.
+    # See ~/.hammerspoon/init.lua moveToMonitor.
+    # ctrl-cmd-alt-shift-1 = 'move-node-to-workspace --focus-follows-window 1'
+    # ctrl-cmd-alt-shift-2 = 'move-node-to-workspace --focus-follows-window 2'
+    # ctrl-cmd-alt-shift-3 = 'move-node-to-workspace --focus-follows-window 3'
     ctrl-cmd-alt-shift-4 = 'move-node-to-workspace --focus-follows-window 4'
 
     # Hyper key bindings for moving windows between monitors  
@@ -183,8 +191,9 @@ accordion-padding = 0
     #    alt-tab = 'move-workspace-to-monitor --wrap-around next'
     #    alt-shift-tab = 'move-workspace-to-monitor --wrap-around prev'                                                          
     # See: https://nikitabobko.github.io/AeroSpace/commands#mode
-    alt-esc = 'mode service'
-    alt-cmd-ctrl-space = 'layout h_tiles h_accordion'
+  # hyper+space belongs to Hammerspoon (maximize focused window, minimize the
+    # rest on that monitor) — see ~/.hammerspoon/init.lua soloFocusedWindow.
+    # alt-cmd-ctrl-space = 'layout h_tiles h_accordion'
     alt-cmd-ctrl-shift-space = 'layout v_tiles v_accordion'
     alt-cmd-ctrl-enter = 'layout tiling floating'
     alt-cmd-ctrl-shift-enter = 'fullscreen'
@@ -192,15 +201,6 @@ accordion-padding = 0
 
     alt-cmd-ctrl-shift-esc = ['reload-config', 'exec-and-forget sketchybar reload']
 
-
-
-
-# 'service' binding mode declaration.
-# See: https://nikitabobko.github.io/AeroSpace/guide#binding-modes
-[mode.service.binding]
-    esc = ['reload-config', 'mode main']
-    r = ['flatten-workspace-tree', 'mode main'] # reset layout
-    shift-esc = ['close-all-windows-but-current', 'mode main']
 
 
 
