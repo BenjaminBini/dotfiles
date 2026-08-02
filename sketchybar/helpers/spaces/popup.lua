@@ -71,8 +71,8 @@ local function update_focus_popup(windows, focused_window_id, anchor_item)
         if window == nil then
             sbar.set(row_name, { drawing = false })
         else
-            local is_focused = tostring(window["window-id"]) == tostring(focused_window_id)
-            local title = window["window-title"]
+            local is_focused = tostring(window.id) == tostring(focused_window_id)
+            local title = window.title
             if title == nil or title == "" then title = "(untitled window)" end
             sbar.set(row_name, {
                 drawing = true,
@@ -115,7 +115,7 @@ local function refresh(windows_by_id, sorted_window_ids, focused_app_key, focuse
         return
     end
 
-    local anchor_item = window_item_name(tostring(windows[1]["window-id"]))
+    local anchor_item = window_item_name(tostring(windows[1].id))
     update_focus_popup(windows, focused_window_id, anchor_item)
 end
 

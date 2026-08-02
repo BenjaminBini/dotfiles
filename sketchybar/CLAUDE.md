@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Overview
 
 This is a SketchyBar configuration written in Lua - a customizable macOS status bar positioned at the bottom of the
-screen. The configuration includes widgets for system monitoring (CPU, battery, WiFi), workspace management (Aerospace
-integration), media controls, and various system indicators.
+screen. The configuration includes widgets for system monitoring (CPU, battery, WiFi), a per-display window strip
+(driven by Hammerspoon), media controls, and various system indicators.
 
 ## Key Development Commands
 
@@ -42,7 +42,7 @@ The configuration uses a modular Lua architecture with clear separation of conce
 - **init.lua**: Main configuration orchestrator that bundles setup into single message
 - **bar.lua**: Bar positioning and styling configuration
 - **default.lua**: Default styling applied to all items
-- **items/**: Individual status bar components (aerospace, battery, etc.)
+- **items/**: Individual status bar components (spaces, battery, etc.)
 - **items/widgets/**: Reusable widget components with shared functionality
 - **helpers/**: Shared configuration (colors, icons, settings) and C programs
 
@@ -77,8 +77,19 @@ Widgets follow a consistent pattern:
 3. Register event handlers for updates
 4. Use helper programs for system data when needed
 
-The bottom bar layout flows: Apple logo → Aerospace workspaces → Front app → (center) → Media controls → System
+The bottom bar layout flows: window strip → (center) → Media controls → System
 widgets (WiFi, Battery, CPU, Volume) → Calendar/Menu
+
+## Window Strip
+
+Each display shows a single space, so the strip lists the windows on that display — one entry per app, with the extra
+windows of the focused app surfacing in a popup.
+
+Hammerspoon owns the window state. On every window event it writes
+`~/.cache/sketchybar-windows.json` (`id`, `app`, `title`, `display`, `focused`) and fires
+`sketchybar --trigger hs_windows_changed`; `helpers/spaces/windows.lua` reads it back. Clicking an entry calls
+`hs -c 'hsFocusWindow(<id>)'`. The producer lives in the "Publish window state to SketchyBar" block of
+`~/.hammerspoon/init.lua` — change the JSON shape on one side and you must change the other.
 
 ## Testing Guidelines
 

@@ -1,24 +1,19 @@
 local sbar = require("sketchybar")
-local aerospace = require("helpers.spaces.aerospace")
 local app_icons = require("helpers.app_icons")
 local bar_helper = require("helpers.spaces.bar")
 local colors = require("colors")
-local deferred = require("deferred")
 local logger = require("logger")
 local popup = require("helpers.spaces.popup")
 local settings = require("settings")
+local windows_helper = require("helpers.spaces.windows")
 
-local AEROSPACE_BIN = "/opt/homebrew/bin/aerospace"
-local VISIBLE_WORKSPACES = { ["0"] = true, ["1"] = true, ["2"] = true, ["3"] = true, ["4"] = true }
+local HS_BIN = "/opt/homebrew/bin/hs"
 local MINIMUM_APP_COLOR = colors.app_icon_colors["Spotify"]
 
 local focused_app_key = nil
 local focused_window_id = nil
-local focused_workspace = nil
 local windows_by_id = {}
-local workspace_displays = {}
 local state_sync_generation = 0
-local pending_focused_workspace = nil
 
 local function handle_error(err)
     logger.error("Error: " .. tostring(err))
@@ -29,16 +24,14 @@ local function window_item_name(window_id)
     return "window." .. window_id
 end
 
-local function workspace_end_item_name(workspace)
-    return "workspace.end." .. workspace
-end
-
+-- Each display holds a single space, so a window's display is all the grouping
+-- there is: one strip entry per app per display.
 local function window_app_key(window)
-    return window.workspace .. "/" .. window["app-name"]
+    return tostring(window.display) .. "/" .. window.app
 end
 
 local function window_icon_color(window)
-    local color = colors.app_icon_colors[window["app-name"]] or colors.grey
+    local color = colors.app_icon_colors[window.app] or colors.grey
     return colors.ensure_minimum_contrast(color, MINIMUM_APP_COLOR, colors.crt.screen)
 end
 
@@ -47,23 +40,17 @@ local function window_icon_font(window)
     return {
         family = icon.family,
         style = icon.style,
-        size = icon.optical_sizes[window["app-name"]] or icon.size
+        size = icon.optical_sizes[window.app] or icon.size
     }
 end
 
 local function window_app_label(window)
-    local app_name = window["app-name"]
+    local app_name = window.app
     return settings.workspace.app_labels[app_name] or (app_name:gsub("^Microsoft ", ""))
 end
 
-local function workspace_icon_color(workspace)
-    if workspace == focused_workspace then return colors.crt.screen end
-    return colors.with_alpha(colors.crt.dim, settings.workspace.inactive_alpha)
-end
-
-local function workspace_app_background(window)
-    local focused = window.workspace == focused_workspace
-        and window_app_key(window) == focused_app_key
+local function window_app_background(window)
+    local focused = window_app_key(window) == focused_app_key
     return {
         drawing = true,
         color = colors.with_alpha(
@@ -80,18 +67,6 @@ local function workspace_app_background(window)
     }
 end
 
-local function workspace_number_background(workspace)
-    return {
-        drawing = true,
-        color = workspace == focused_workspace
-            and colors.crt.phosphor
-            or colors.with_alpha(colors.crt.dim, settings.workspace.group_inactive_alpha),
-        border_width = 0,
-        height = settings.workspace.group_height,
-        corner_radius = settings.workspace.group_corner_radius
-    }
-end
-
 local function sorted_window_ids()
     local ids = {}
     for id in pairs(windows_by_id) do
@@ -102,10 +77,12 @@ local function sorted_window_ids()
 end
 
 local function update_focus_popup()
-    popup.refresh(windows_by_id, sorted_window_ids, focused_app_key, focused_window_id, window_app_key, window_item_name)
+    popup.refresh(windows_by_id, sorted_window_ids, focused_app_key, focused_window_id, window_app_key,
+        window_item_name)
 end
 
--- One item represents each app in a workspace, even when that app has several windows.
+-- One item represents each app on a display, even when that app has several
+-- windows there; the extra windows stay hidden and surface in the popup.
 local function reconcile_window_items()
     local seen_apps = {}
 
@@ -122,17 +99,7 @@ local function reconcile_window_items()
                 string = window_app_label(window),
                 color = window_icon_color(window)
             },
-            background = workspace_app_background(window)
-        })
-    end
-
-    for workspace in pairs(workspace_displays) do
-        sbar.set(workspace, {
-            label = {
-                string = workspace,
-                color = workspace_icon_color(workspace)
-            },
-            background = workspace_number_background(workspace)
+            background = window_app_background(window)
         })
     end
 
@@ -147,31 +114,26 @@ local function remove_window_item(window_id)
         return
     end
 
-    local item_name = window_item_name(window_id)
     windows_by_id[window_id] = nil
-
-    sbar.remove(item_name)
-    logger.info("Removed window " .. window_id .. " (" .. window["app-name"] .. ")")
+    sbar.remove(window_item_name(window_id))
+    logger.info("Removed window " .. window_id .. " (" .. window.app .. ")")
 end
 
 local function add_window_item(window)
-    local window_id = tostring(window["window-id"])
-    local workspace = window.workspace
-    if not VISIBLE_WORKSPACES[workspace] then return end
+    local window_id = tostring(window.id)
     if windows_by_id[window_id] then
         logger.warning("Window " .. window_id .. " already exists")
         return
     end
 
-    local item_name = window_item_name(window_id)
-    sbar.add("item", item_name, {
+    sbar.add("item", window_item_name(window_id), {
         display = bar_helper.get_display_id_for_sbar_item(window),
         drawing = false,
-        click_script = AEROSPACE_BIN .. " focus --window-id " .. window_id,
+        click_script = HS_BIN .. " -c 'hsFocusWindow(" .. window_id .. ")'",
         padding_left = 0,
         padding_right = 0,
         icon = {
-            string = app_icons[window["app-name"]] or app_icons.default,
+            string = app_icons[window.app] or app_icons.default,
             font = window_icon_font(window),
             color = window_icon_color(window),
             padding_left = settings.workspace.app_padding,
@@ -189,15 +151,10 @@ local function add_window_item(window)
             padding_left = 0,
             padding_right = settings.workspace.app_padding
         },
-        background = workspace_app_background(window)
+        background = window_app_background(window)
     })
 
     windows_by_id[window_id] = window
-    return bar_helper.move_item_before_other_item(item_name, workspace_end_item_name(workspace))
-        :next(function()
-            sbar.set(item_name, { drawing = true })
-            return window
-        end)
 end
 
 local function remove_closed_windows(current_windows)
@@ -212,9 +169,11 @@ local function remove_closed_windows(current_windows)
     end
 end
 
+-- Hammerspoon publishes windows sorted by id, and items keep their insertion
+-- order within a display, so appending new ones keeps the strip stable without
+-- any --move calls.
 local function sync_window_items(current_windows)
     remove_closed_windows(current_windows)
-    local pending_moves = {}
 
     local current_window_ids = {}
     for window_id in pairs(current_windows) do
@@ -226,189 +185,53 @@ local function sync_window_items(current_windows)
         local window = current_windows[window_id]
         local existing = windows_by_id[window_id]
         if existing == nil then
-            local move = add_window_item(window)
-            if move then table.insert(pending_moves, move) end
-        elseif existing.workspace ~= window.workspace then
-            windows_by_id[window_id] = window
-            sbar.set(window_item_name(window_id), {
-                display = bar_helper.get_display_id_for_sbar_item(window)
-            })
-            local move = bar_helper.move_item_before_other_item(
-                window_item_name(window_id),
-                workspace_end_item_name(window.workspace)
-            )
-            if move then table.insert(pending_moves, move) end
-        elseif existing["monitor-appkit-nsscreen-screens-id"]
-            ~= window["monitor-appkit-nsscreen-screens-id"] then
-            windows_by_id[window_id] = window
-            sbar.set(window_item_name(window_id), {
-                display = bar_helper.get_display_id_for_sbar_item(window)
-            })
+            add_window_item(window)
         else
             windows_by_id[window_id] = window
+            if existing.display ~= window.display then
+                sbar.set(window_item_name(window_id), {
+                    display = bar_helper.get_display_id_for_sbar_item(window)
+                })
+            end
         end
     end
 
-    return deferred.all(pending_moves):next(function()
-        reconcile_window_items()
-        return current_windows
-    end, function(err)
-        handle_error(err)
-        reconcile_window_items()
-        return current_windows
-    end)
-end
-
-local function add_workspace_item(workspace_object)
-    local workspace = workspace_object.workspace
-    local display = bar_helper.get_display_id_for_sbar_item(workspace_object)
-
-    sbar.add("space", workspace, {
-        drawing = true,
-        display = display,
-        click_script = AEROSPACE_BIN .. " workspace " .. workspace,
-        icon = {
-            drawing = false
-        },
-        background = workspace_number_background(workspace),
-        label = {
-            string = workspace,
-            drawing = true,
-            font = { family = settings.font.text, size = 14 },
-            color = workspace_icon_color(workspace),
-            width = settings.workspace.number_width,
-            align = "center",
-            padding_left = 0,
-            padding_right = 0
-        },
-        padding_left = 0,
-        padding_right = 0
-    })
-
-    local end_item_name = workspace_end_item_name(workspace)
-    sbar.add("item", end_item_name, {
-        display = display,
-        width = settings.workspace.group_margin,
-        icon = { drawing = false },
-        label = { drawing = false },
-        background = { drawing = false },
-        padding_left = 0,
-        padding_right = 0
-    })
-    bar_helper.move_item_after_other_item(end_item_name, workspace)
-
-    workspace_displays[workspace] = display
-end
-
-local function sync_focused_workspace(workspace)
-    if workspace == nil or workspace == focused_workspace then return workspace end
-    focused_workspace = workspace
-    logger.info("Focused workspace is now " .. workspace)
     reconcile_window_items()
-    return workspace
+    return current_windows
 end
 
-local function sync_state(next_focused_workspace)
-    if next_focused_workspace ~= nil then
-        pending_focused_workspace = next_focused_workspace
-    end
-
+local function sync_state()
     state_sync_generation = state_sync_generation + 1
     local generation = state_sync_generation
 
-    return aerospace.query_all_windows()
-        :next(function(windows)
-            if generation ~= state_sync_generation then return windows end
-            return aerospace.query_focused_window()
-                :next(function(window)
-                    if generation ~= state_sync_generation then return windows end
-                    focused_app_key = window and window_app_key(window) or nil
-                    focused_window_id = window and tostring(window["window-id"]) or nil
-                    return sync_window_items(windows)
-                end)
-        end)
-        :next(function(windows)
-            if generation ~= state_sync_generation then return windows end
+    return windows_helper.query()
+        :next(function(current_windows)
+            if generation ~= state_sync_generation then return current_windows end
 
-            local workspace = pending_focused_workspace
-            pending_focused_workspace = nil
-            if workspace ~= nil then sync_focused_workspace(workspace) end
-            return windows
-        end)
-end
-
-local function init_workspace_items()
-    logger.startup("START - WORKSPACE_INIT - Initializing workspace items")
-
-    return aerospace.query_all_workspaces()
-        :next(function(workspaces)
-            local visible = {}
-            for _, workspace in pairs(workspaces) do
-                if VISIBLE_WORKSPACES[workspace.workspace] then
-                    table.insert(visible, workspace)
+            focused_app_key = nil
+            focused_window_id = nil
+            for window_id, window in pairs(current_windows) do
+                if window.focused then
+                    focused_app_key = window_app_key(window)
+                    focused_window_id = window_id
+                    break
                 end
             end
-            table.sort(visible, function(a, b) return a.workspace < b.workspace end)
 
-            for _, workspace in ipairs(visible) do
-                add_workspace_item(workspace)
-            end
-        end, handle_error)
-        :next(aerospace.query_focused_workspace)
-        :next(function(workspace)
-            sync_focused_workspace(workspace and workspace.workspace or nil)
-            logger.success("SUCCESS - WORKSPACE_INIT - Workspace items initialized")
-        end, handle_error)
-end
-
-local function init_window_items()
-    logger.startup("START - WINDOWS_INIT - Initializing window items")
-    return sync_state()
-        :next(function()
-            logger.success("SUCCESS - WINDOWS_INIT - Window items initialized")
-        end, handle_error)
-end
-
-local function move_workspace_items(workspace_object)
-    local workspace = workspace_object.workspace
-    if not VISIBLE_WORKSPACES[workspace] then return end
-
-    local display = bar_helper.get_display_id_for_sbar_item(workspace_object)
-    if display == nil then
-        logger.warning("Cannot determine display for workspace " .. workspace)
-        return
-    end
-    if display == workspace_displays[workspace] then return end
-
-    sbar.set(workspace, { display = display })
-    sbar.set(workspace_end_item_name(workspace), { display = display })
-    workspace_displays[workspace] = display
-    for window_id, window in pairs(windows_by_id) do
-        if window.workspace == workspace then
-            sbar.set(window_item_name(window_id), { display = display })
-        end
-    end
-end
-
-local function sync_workspace_displays(workspaces)
-    for _, workspace in pairs(workspaces) do
-        move_workspace_items(workspace)
-    end
-    logger.success("Workspace display assignments updated")
+            return sync_window_items(current_windows)
+        end)
 end
 
 local function setup_observers()
     logger.startup("START - LISTENERS_INIT - Setting up event listeners")
     local observer = sbar.add("item", { drawing = false, updates = true })
 
-    observer:subscribe("aerospace_workspace_change", function(env)
-        return sync_state(env.FOCUSED)
-    end)
-
-    observer:subscribe("aerospace_focus_change", function()
+    -- Hammerspoon fires this after writing its window-state file.
+    sbar.add("event", "hs_windows_changed")
+    observer:subscribe("hs_windows_changed", function()
         return sync_state()
             :next(function()
-                logger.success("Focus change synchronized")
+                logger.success("Window state synchronized")
             end, handle_error)
     end)
 
@@ -419,19 +242,16 @@ local function setup_observers()
         popup.hide()
     end)
 
-    observer:subscribe("workspace_changed_monitor", function()
-        return aerospace.query_all_workspaces()
-            :next(sync_workspace_displays, handle_error)
-    end)
-
     logger.success("SUCCESS - LISTENERS_INIT - Event listeners set up")
 end
 
 local function run()
-    logger.startup("Starting workspace configuration")
+    logger.startup("START - WINDOWS_INIT - Initializing window items")
     popup.init()
-    return init_workspace_items()
-        :next(init_window_items)
+    return sync_state()
+        :next(function()
+            logger.success("SUCCESS - WINDOWS_INIT - Window items initialized")
+        end, handle_error)
         :next(setup_observers, handle_error)
 end
 
