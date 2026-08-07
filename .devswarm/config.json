@@ -1,0 +1,8 @@
+{
+  "worktreeInclude": [
+    "zsh/.zsh_secrets.zsh"
+  ],
+  "scripts": {
+    "setup": "git submodule update --init --recursive"
+  }
+}
