@@ -113,7 +113,7 @@ The script should do this: \(ai.prompt)</string>
 	<key>Default Bookmark Guid</key>
 	<string>3413A4A0-424D-408D-845B-ECF28FA6D27C</string>
 	<key>Default Browser Profile Guid</key>
-	<string>0385058C-88CE-4954-BB1A-819F745364FA</string>
+	<string>7B361399-4AA8-4B1F-9AFF-49F758DB4C78</string>
 	<key>DimBackgroundWindows</key>
 	<false/>
 	<key>DimInactiveSplitPanes</key>
@@ -11716,6 +11716,79 @@ The script should do this: \(ai.prompt)</string>
 			<integer>4</integer>
 			<key>Transparency</key>
 			<real>0.0</real>
+			<key>Triggers</key>
+			<array>
+				<dict>
+					<key>action</key>
+					<string>InjectJavascriptURLTrigger</string>
+					<key>contentregex</key>
+					<string></string>
+					<key>disabled</key>
+					<integer>0</integer>
+					<key>matchType</key>
+					<integer>1</integer>
+					<key>name</key>
+					<string>Youtube</string>
+					<key>parameter</key>
+					<string>document.getElementById('contain-mode-btn')?.remove(); // ponytail: clear stale button from prior paste before re-running
+
+(() =&gt; {
+  const PORT = 8420; // ponytail: fixed port, change here if it collides with something on your machine
+  const log = (...args) =&gt; console.log('[contain-mode]', ...args);
+
+  log('v3 injected, watching for button slot...');
+
+  function getVideoId() {
+    const u = new URL(location.href);
+    if (u.hostname.includes('youtu.be')) return u.pathname.slice(1);
+    if (u.pathname.startsWith('/shorts/')) return u.pathname.split('/')[2];
+    return u.searchParams.get('v');
+  }
+
+  function addButton() {
+    if (document.getElementById('contain-mode-btn')) return;
+    const id = getVideoId();
+    log('check: href =', location.href, '| id =', id);
+    if (!id) return; // not on a video page (yet)
+
+    const btn = document.createElement('button');
+    btn.id = 'contain-mode-btn';
+    btn.textContent = '⛶ Contain';
+    btn.style.cssText = 'position:fixed;top:12px;right:12px;z-index:99999;padding:8px 14px;border-radius:18px;border:0;background:#272727;color:#fff;cursor:pointer;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.4);';
+    btn.onclick = () =&gt; {
+      const id = getVideoId();
+      log('button clicked, videoId =', id);
+      if (!id) return;
+      const video = document.querySelector('video');
+      const t = video ? Math.floor(video.currentTime) : 0;
+      const url = `http://localhost:${PORT}/v.html?v=${id}&amp;t=${t}`;
+      log('redirecting to', url);
+      location.href = url;
+    };
+    document.body.appendChild(btn);
+    log('button added');
+  }
+
+  function safeAddButton() {
+    try {
+      addButton();
+    } catch (e) {
+      log('error:', e);
+    }
+  }
+
+  safeAddButton();
+  new MutationObserver(safeAddButton).observe(document.body, { childList: true, subtree: true });
+})();
+</string>
+					<key>partial</key>
+					<false/>
+					<key>regex</key>
+					<string>youtube\.com/watch|youtu\.be/|youtube\.com/shorts</string>
+				</dict>
+			</array>
+			<key>Triggers Use Interpolated Strings</key>
+			<false/>
 			<key>Unicode Normalization</key>
 			<integer>0</integer>
 			<key>Unicode Version</key>
@@ -11797,6 +11870,10 @@ The script should do this: \(ai.prompt)</string>
 	<true/>
 	<key>RememberWindowPositions</key>
 	<false/>
+	<key>SearchCommand</key>
+	<string>https://kagi.com/search?q=%@</string>
+	<key>SearchSuggestURL</key>
+	<string>https://kagi.com/api/autosuggest?q=%@</string>
 	<key>SeparateStatusBarsPerPane</key>
 	<false/>
 	<key>SeparateWindowTitlePerTab</key>
@@ -11851,6 +11928,8 @@ The script should do this: \(ai.prompt)</string>
 	<true/>
 	<key>VisualIndicatorForEsc</key>
 	<false/>
+	<key>WebKitAdblockEnabled</key>
+	<true/>
 	<key>Window Arrangements</key>
 	<dict>
 		<key>DashBoard</key>
