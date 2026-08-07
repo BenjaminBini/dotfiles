@@ -48,10 +48,8 @@ return {
     workspace = {
         number_width = 28,
         group_margin = 6,
-        group_height = 24,
-        group_corner_radius = 0,
-        group_inactive_alpha = 0.18,
-        focused_window_background_alpha = 0.42,
+        focus_indicator_height = 2,
+        focus_indicator_offset = 12,
         app_padding = 5,
         app_label_gap = 3,
         app_label_size = 11,

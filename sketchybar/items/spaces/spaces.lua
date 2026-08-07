@@ -49,19 +49,17 @@ local function window_app_label(window)
     return settings.workspace.app_labels[app_name] or (app_name:gsub("^Microsoft ", ""))
 end
 
-local function window_app_background(window)
-    local focused = window_app_key(window) == focused_app_key
+-- A hairline along the top edge marks the focused app, in the same phosphor
+-- green the widgets on the right of the bar use. The item's background is what
+-- draws it: shrunk to a couple of pixels and pushed up clear of the label.
+local function window_focus_indicator(window)
     return {
-        drawing = true,
-        color = colors.with_alpha(
-            colors.crt.dim,
-            focused
-                and settings.workspace.focused_window_background_alpha
-                or settings.workspace.group_inactive_alpha
-        ),
+        drawing = window_app_key(window) == focused_app_key,
+        color = colors.crt.phosphor,
         border_width = 0,
-        height = settings.workspace.group_height,
-        corner_radius = settings.workspace.group_corner_radius,
+        corner_radius = 0,
+        height = settings.workspace.focus_indicator_height,
+        y_offset = settings.workspace.focus_indicator_offset,
         padding_left = 0,
         padding_right = 0
     }
@@ -99,7 +97,7 @@ local function reconcile_window_items()
                 string = window_app_label(window),
                 color = window_icon_color(window)
             },
-            background = window_app_background(window)
+            background = window_focus_indicator(window)
         })
     end
 
@@ -151,7 +149,7 @@ local function add_window_item(window)
             padding_left = 0,
             padding_right = settings.workspace.app_padding
         },
-        background = window_app_background(window)
+        background = window_focus_indicator(window)
     })
 
     windows_by_id[window_id] = window
