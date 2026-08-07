@@ -27,6 +27,10 @@
     ~/.config/aerospace: aerospace
     ~/.config/borders: borders
 
+    # Hammerspoon configuration (MJConfigFile default points the app at
+    # ~/.config/hammerspoon/init.lua directly, set via `defaults write`)
+    ~/.config/hammerspoon: hammerspoon
+
     # Other applications
     ~/.config/thefuck: thefuck
 

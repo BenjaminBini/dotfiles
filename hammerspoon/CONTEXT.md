@@ -1,0 +1,64 @@
+# Window Management
+
+Hammerspoon config that gives each monitor an optional layout which its windows continuously snap into, plus keyboard commands for focus and movement.
+
+## Language
+
+**Monitor**:
+A physical screen, numbered 1..N left-to-right by position — "monitor 2" always means the same physical screen.
+_Avoid_: display, screen (in user-facing language)
+
+**Virtual monitor**:
+When only one physical monitor is connected, macOS Spaces stand in for monitors: monitor N means Space N, created on demand. Each Space keeps its own layout.
+
+**Layout**:
+An optional property of a monitor: `2-cols`, `2-rows`, `grid`, `stacked`, or none. A monitor with no layout leaves its windows alone.
+_Avoid_: mode, arrangement
+
+**Region**:
+One of the areas a layout divides a monitor into. When there are more managed windows than regions, regions subdivide evenly so every window stays fully visible (`stacked` is the exception: one region, cascaded).
+
+**Slot**:
+A position in a monitor's window order; slot order determines which region a window occupies. New windows append at the last slot.
+_Avoid_: index, position
+
+**Main window**:
+The window in slot 1: first column of `2-cols`, first row of `2-rows`, top-left of `grid`, front of the `stacked` cascade. Setting a layout promotes the focused window to main; with layout none it is raised instead.
+_Avoid_: master, primary
+
+**Managed window**:
+A window controlled by its monitor's layout. Enforcement is continuous: new windows insert, closed ones compact, and a dragged window takes the slot it is dropped on.
+_Avoid_: tiled window
+
+**Floating window**:
+A window exempt from layouts: non-standard (dialog, settings, PiP, palette), on the known-floating app list, or manually toggled.
+
+**Summon**:
+Bring all of the focused app's windows to the monitor under the mouse, appending into its layout. Nothing else on that monitor is touched.
+
+**Push away**:
+Move all other apps' windows off the current monitor to the next monitor (left-to-right, wrapping). On a single physical monitor, the other apps are hidden instead.
+
+**Rotate**:
+Cyclically shift every managed window on a monitor by one slot.
+
+**Gaps**:
+The insets keeping windows off screen edges and each other; the bottom gap clears SketchyBar.
+
+**Recency order**:
+Windows ordered by when they were last focused, most recent first. App-window cycling and all-window cycling walk this order; while hyper stays held the order is frozen so every window stays reachable, and releasing hyper commits the visited window as the new most recent.
+_Avoid_: MRU, usage order
+
+**Quick press**:
+Pressing a cycling shortcut and releasing hyper right away. It switches focus (one step through its list) and never shows a list.
+
+**Exact window focus**:
+Cycling focuses a cross-app target by PID and window ID through the native
+`windowfocus` module, then raises that accessibility window. This avoids macOS
+reactivating another window remembered by the same app. The module uses private
+WindowServer APIs and falls back to Hammerspoon's public focus sequence if they
+are unavailable. Rebuild it with `native/build-windowfocus.sh` after changing
+machines, architectures, or Hammerspoon's Lua version.
+
+**Reveal**:
+The moment the window list becomes visible. Monitor and all-window lists reveal when hyper has been held past the reveal delay, or on a second press during the same hold; app-window lists reveal only on the second press, never from just holding. Focus still changes on every press; the list is only a map. The list hides when hyper is released.

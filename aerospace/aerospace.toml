@@ -141,34 +141,34 @@ accordion-padding = 0
  #alt-equal = 'resize smart +50'
 
     # See: htDtps://nikitabobko.github.io/AeroSpace/commands@#
-    ctrl-cmd-alt-0 = 'workspace 0'
+  #  ctrl-cmd-alt-0 = 'workspace 0'
     # 1/2/3 belong to Hammerspoon: focus monitor by position (left to right).
     # See ~/.hammerspoon/init.lua focusMonitor.
     # ctrl-cmd-alt-1 = 'workspace 1'
     # ctrl-cmd-alt-2 = 'workspace 2'
     # ctrl-cmd-alt-3 = 'workspace 3'
-    ctrl-cmd-alt-4 = 'workspace 4'
-    ctrl-cmd-alt-dollar = ['focus-back-and-forth'] # Focus back and forth
+ #   ctrl-cmd-alt-4 = 'workspace 4'
+ #   ctrl-cmd-alt-dollar = ['focus-back-and-forth'] # Focus back and forth
 
-    ctrl-cmd-alt-f1 = 'focus-monitor 1'
-    ctrl-cmd-alt-f2 = 'focus-monitor 2'
-    ctrl-cmd-alt-f3 = 'focus-monitor 3'
+ #   ctrl-cmd-alt-f1 = 'focus-monitor 1'
+ #  ctrl-cmd-alt-f2 = 'focus-monitor 2'
+  #  ctrl-cmd-alt-f3 = 'focus-monitor 3'
 
-    ctrl-cmd-alt-shift-f1 = 'move-node-to-monitor --focus-follows-window 1'
-    ctrl-cmd-alt-shift-f2 = 'move-node-to-monitor --focus-follows-window 2'
-    ctrl-cmd-alt-shift-f3 = 'move-node-to-monitor --focus-follows-window 3'
-    ctrl-cmd-alt-shift-a = ['move-workspace-to-monitor 1', 'exec-and-forget /bin/bash -c "sketchybar --trigger workspace_changed_monitor"']
-    ctrl-cmd-alt-shift-z = ['move-workspace-to-monitor 2', 'exec-and-forget /bin/bash -c "sketchybar --trigger workspace_changed_monitor"']
-    ctrl-cmd-alt-shift-e = ['move-workspace-to-monitor 3', 'exec-and-forget /bin/bash -c "sketchybar --trigger workspace_changed_monitor"']
+    #ctrl-cmd-alt-shift-f1 = 'move-node-to-monitor --focus-follows-window 1'
+    #ctrl-cmd-alt-shift-f2 = 'move-node-to-monitor --focus-follows-window 2'
+    #ctrl-cmd-alt-shift-f3 = 'move-node-to-monitor --focus-follows-window 3'
+    #ctrl-cmd-alt-shift-a = ['move-workspace-to-monitor 1', 'exec-and-forget /bin/bash -c "sketchybar --trigger workspace_changed_monitor"']
+   # ctrl-cmd-alt-shift-z = ['move-workspace-to-monitor 2', 'exec-and-forget /bin/bash -c "sketchybar --trigger workspace_changed_monitor"']
+  #  ctrl-cmd-alt-shift-e = ['move-workspace-to-monitor 3', 'exec-and-forget /bin/bash -c "sketchybar --trigger workspace_changed_monitor"']
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#move-node-to-workspace
-    ctrl-cmd-alt-shift-0 = 'move-node-to-workspace --focus-follows-window 0'
+ #   ctrl-cmd-alt-shift-0 = 'move-node-to-workspace --focus-follows-window 0'
     # 1/2/3 belong to Hammerspoon: send the focused window to that monitor.
     # See ~/.hammerspoon/init.lua moveToMonitor.
     # ctrl-cmd-alt-shift-1 = 'move-node-to-workspace --focus-follows-window 1'
     # ctrl-cmd-alt-shift-2 = 'move-node-to-workspace --focus-follows-window 2'
     # ctrl-cmd-alt-shift-3 = 'move-node-to-workspace --focus-follows-window 3'
-    ctrl-cmd-alt-shift-4 = 'move-node-to-workspace --focus-follows-window 4'
+#    ctrl-cmd-alt-shift-4 = 'move-node-to-workspace --focus-follows-window 4'
 
     # Hyper key bindings for moving windows between monitors  
     #cmd-alt-ctrl-shift-right = 'move-node-to-monitor --focus-follows-window next'
@@ -194,12 +194,12 @@ accordion-padding = 0
   # hyper+space belongs to Hammerspoon (maximize focused window, minimize the
     # rest on that monitor) — see ~/.hammerspoon/init.lua soloFocusedWindow.
     # alt-cmd-ctrl-space = 'layout h_tiles h_accordion'
-    alt-cmd-ctrl-shift-space = 'layout v_tiles v_accordion'
-    alt-cmd-ctrl-enter = 'layout tiling floating'
-    alt-cmd-ctrl-shift-enter = 'fullscreen'
-    cmd-m = []  
+  #  alt-cmd-ctrl-shift-space = 'layout v_tiles v_accordion'
+  #  alt-cmd-ctrl-enter = 'layout tiling floating'
+  #  alt-cmd-ctrl-shift-enter = 'fullscreen'
+  #  cmd-m = []
 
-    alt-cmd-ctrl-shift-esc = ['reload-config', 'exec-and-forget sketchybar reload']
+  #  alt-cmd-ctrl-shift-esc = ['reload-config', 'exec-and-forget sketchybar reload']
 
 
 

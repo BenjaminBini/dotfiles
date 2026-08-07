@@ -1,4 +1,5 @@
 require("items.spaces")
+require("items.wm_layout")
 require("items.calendar")
 require("items.widgets")
 require("items.media")
