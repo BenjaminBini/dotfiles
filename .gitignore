@@ -5,3 +5,5 @@ zsh/.zsh_secrets.zsh
 zsh/.zsh_sessions
 excalidraw.log
 *.zwc
+.DS_Store
+.devswarm-temp/
