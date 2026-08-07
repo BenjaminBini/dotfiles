@@ -38,7 +38,7 @@
     ~/.config/homebrew/Brewfile: homebrew/Brewfile
 
     # Git configuration
-    ~/.gitconfig: .gitconfig
+    ~/.config/git/config: .gitconfig
 
 - shell:
     - [git submodule update --init --recursive, Installing submodules]

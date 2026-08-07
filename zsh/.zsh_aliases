@@ -216,3 +216,8 @@ alias zap="source $ZDOTDIR/.zshrc"
 alias zc="code $ZDOTDIR/.zshrc"
 alias zm="micro $ZDOTDIR/.zshrc"
 alias zv="cat $ZDOTDIR/.zshrc"
+
+# XDG compliance (xdg-ninja)
+alias mvn="mvn -gs $XDG_CONFIG_HOME/maven/settings.xml"
+alias adb='HOME="$XDG_DATA_HOME"/android adb'
+alias wget="wget --hsts-file=$XDG_DATA_HOME/wget-hsts"

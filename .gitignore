@@ -4,3 +4,4 @@ __pycache__
 zsh/.zsh_secrets.zsh
 zsh/.zsh_sessions
 excalidraw.log
+*.zwc
