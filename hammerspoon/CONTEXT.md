@@ -34,7 +34,7 @@ A window controlled by its monitor's layout. Enforcement is continuous: new wind
 _Avoid_: tiled window
 
 **Floating window**:
-A window exempt from layouts: non-standard (dialog, settings, PiP, palette), on the known-floating app list, or manually toggled.
+A window exempt from layouts: non-standard (dialog, settings, PiP, palette), on the known-floating app list, or manually toggled. Standard floating windows still appear in focus lists.
 
 **Summon**:
 Bring all of the focused app's windows to the monitor under the mouse, appending into its layout. Nothing else on that monitor is touched.

@@ -65,6 +65,23 @@ local function managedOnScreen(screen)
   return wins
 end
 
+-- Focus lists include every ordinary visible window, including windows that
+-- float. Floating is a layout decision; it must not make a window unreachable
+-- from keyboard focus navigation.
+local function focusableOnScreen(screen)
+  local targetUUID = uuid(screen)
+  local wins = {}
+  for _, win in ipairs(recency.visibleWindows()) do
+    local ws = win:screen()
+    local app = win:application()
+    if ws and uuid(ws) == targetUUID and win:isStandard()
+        and not win:isMinimized() and not (app and app:isHidden()) then
+      wins[#wins + 1] = win
+    end
+  end
+  return wins
+end
+
 -- Monitor focus follows the actual z-order, not the layout's slot
 -- order. A monitor without a layout still has a reconciled slot list, but it
 -- must not override the window the user most recently brought to the front.
@@ -380,8 +397,19 @@ function M.cycleFocus(delta, mods)
     mods = mods,
     delta = delta,
     title = "Monitor " .. n,
-    -- Slot order, deliberately not recency: J/K stays a spatial walk.
-    list = function() return reconcile(screen) end,
+    -- Managed windows keep their spatial slot order. Floating windows have no
+    -- slot, so append them in recency order instead of omitting them.
+    list = function()
+      local wins = reconcile(screen)
+      local seen = {}
+      for _, w in ipairs(wins) do seen[w:id()] = true end
+      local floatingWins = {}
+      for _, w in ipairs(focusableOnScreen(screen)) do
+        if not seen[w:id()] then floatingWins[#floatingWins + 1] = w end
+      end
+      for _, w in ipairs(recency.sort(floatingWins)) do wins[#wins + 1] = w end
+      return wins
+    end,
     label = windowLabel,
   })
 end
@@ -407,7 +435,8 @@ function M.cycleFocusAll(delta, mods)
       for _, w in ipairs(recency.visibleWindows()) do
         local ws = w:screen()
         local i = ws and idxOf[uuid(ws)]
-        if i and not floating.isFloating(w, manual) then
+        if i and w:isStandard() and not w:isMinimized()
+            and not (w:application() and w:application():isHidden()) then
           wins[#wins + 1] = w
           monitorOf[w:id()] = i
         end
