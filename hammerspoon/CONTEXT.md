@@ -5,11 +5,8 @@ Hammerspoon config that gives each monitor an optional layout which its windows 
 ## Language
 
 **Monitor**:
-A physical screen, numbered 1..N left-to-right by position — "monitor 2" always means the same physical screen.
+A physical screen, numbered 1..N left-to-right by position — "monitor 2" always means the same physical screen. Each monitor is treated as having exactly one Space; this configuration never creates or switches Spaces.
 _Avoid_: display, screen (in user-facing language)
-
-**Virtual monitor**:
-When only one physical monitor is connected, macOS Spaces stand in for monitors: monitor N means Space N, created on demand. Each Space keeps its own layout.
 
 **Layout**:
 An optional property of a monitor: `2-cols`, `2-rows`, `grid`, `stacked`, or none. A monitor with no layout leaves its windows alone.
@@ -26,8 +23,14 @@ _Avoid_: index, position
 The window in slot 1: first column of `2-cols`, first row of `2-rows`, top-left of `grid`, front of the `stacked` cascade. Setting a layout promotes the focused window to main; with layout none it is raised instead.
 _Avoid_: master, primary
 
+**Focus monitor**:
+Focus the frontmost standard window on the requested monitor, then move the mouse there. Monitor focus follows visible z-order, never the hidden slot order.
+
+**Window operation log**:
+Every window mutation initiated by this configuration is printed to the Hammerspoon Console with the `[win]` prefix. Entries identify the action, window, application, monitor, reason, and frame or destination when relevant.
+
 **Managed window**:
-A window controlled by its monitor's layout. Enforcement is continuous: new windows insert, closed ones compact, and a dragged window takes the slot it is dropped on.
+A window controlled by its monitor's layout. Enforcement is continuous: new windows insert, closed ones compact, and a dragged window takes the slot it is dropped on. Enforcement touches only affected monitors; a cross-monitor move touches its source and destination.
 _Avoid_: tiled window
 
 **Floating window**:

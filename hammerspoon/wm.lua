@@ -6,7 +6,8 @@ local floating = require("floating")
 local cycle = require("cycle")
 local recency = require("recency")
 local toast = require("toast")
-local vmon = require("vmonitor")
+local windowfocus = require("windowfocus")
+local windowops = require("windowops")
 
 local M = {}
 
@@ -41,17 +42,6 @@ end
 
 local function uuid(screen) return screen:getUUID() end
 
-local function isSingleScreen() return #hs.screen.allScreens() == 1 end
-
--- Layouts are stored per monitor — and per Space when Spaces stand in for
--- monitors on a single physical screen (see vmonitor.lua).
-local function layoutKey(screen)
-  if isSingleScreen() then
-    return uuid(screen) .. "/" .. vmon.currentIndex(screen)
-  end
-  return uuid(screen)
-end
-
 local function currentScreen()
   local win = hs.window.focusedWindow()
   return win and win:screen() or hs.mouse.getCurrentScreen()
@@ -75,12 +65,32 @@ local function managedOnScreen(screen)
   return wins
 end
 
-local function removeFromOrders(id)
-  for _, list in pairs(order) do
-    for i = #list, 1, -1 do
-      if list[i] == id then table.remove(list, i) end
+-- Monitor focus follows the actual z-order, not the layout's slot
+-- order. A monitor without a layout still has a reconciled slot list, but it
+-- must not override the window the user most recently brought to the front.
+local function frontmostOnScreen(screen)
+  local targetUUID = uuid(screen)
+  for _, win in ipairs(hs.window.orderedWindows()) do
+    local ws = win:screen()
+    local app = win:application()
+    if ws and uuid(ws) == targetUUID and win:isStandard()
+        and not win:isMinimized() and not (app and app:isHidden()) then
+      return win
     end
   end
+end
+
+local function removeFromOrders(id)
+  local affected = {}
+  for screenUUID, list in pairs(order) do
+    for i = #list, 1, -1 do
+      if list[i] == id then
+        table.remove(list, i)
+        affected[screenUUID] = true
+      end
+    end
+  end
+  return affected
 end
 
 -- Sync a screen's slot list with reality: drop dead ids, append newcomers.
@@ -108,39 +118,86 @@ local function reconcile(screen)
   return wins
 end
 
+-- Raising a window brings it to the front. Preserve the longest suffix that
+-- is already in the desired relative order, then raise only the prefix in
+-- reverse. A fully correct z-order returns zero; the worst case is N - 1.
+local function overlappingRaiseCount(wins)
+  if #wins < 2 then return 0 end
+
+  local wanted, currentPosition = {}, {}
+  for _, win in ipairs(wins) do wanted[win:id()] = true end
+
+  local position = 0
+  for _, win in ipairs(hs.window.orderedWindows()) do
+    if wanted[win:id()] then
+      position = position + 1
+      currentPosition[win:id()] = position
+    end
+  end
+
+  for _, win in ipairs(wins) do
+    if not currentPosition[win:id()] then return #wins - 1 end
+  end
+
+  local keepFrom = #wins
+  local lastPosition = currentPosition[wins[#wins]:id()]
+  for i = #wins - 1, 1, -1 do
+    local candidatePosition = currentPosition[wins[i]:id()]
+    if candidatePosition >= lastPosition then break end
+    keepFrom = i
+    lastPosition = candidatePosition
+  end
+  return keepFrom - 1
+end
+
 local function apply(screen)
-  local name = layoutOf[layoutKey(screen)]
+  local name = layoutOf[uuid(screen)]
   local wins = reconcile(screen)
   if not name or #wins == 0 then return end
 
   local frames = layouts.frames(name, layouts.usableFrame(screen), #wins)
-  -- Must outlive the animation plus the windowfilter's ~0.5s move-coalescing,
-  -- or the animation's own windowMoved re-triggers enforcement in a loop.
-  suppress(ANIM + 1.0)
+  local frameChanges = {}
   for i, win in ipairs(wins) do
-    -- Skip no-op writes: setFrame emits windowMoved, and re-applying frames
-    -- that are already correct would keep the enforcement loop feeding itself.
     local cur, f = win:frame(), frames[i]
     if math.abs(cur.x - f.x) > 1 or math.abs(cur.y - f.y) > 1
         or math.abs(cur.w - f.w) > 1 or math.abs(cur.h - f.h) > 1 then
-      win:setFrame(f, ANIM) -- animate layout moves; everything else stays instant
+      frameChanges[#frameChanges + 1] = { win = win, frame = f, before = cur }
     end
   end
+
+  if #frameChanges > 0 then
+    -- Must outlive the animation plus the windowfilter's ~0.5s move-coalescing,
+    -- or the animation's own windowMoved re-triggers enforcement in a loop.
+    suppress(ANIM + 1.0)
+    for _, change in ipairs(frameChanges) do
+      windowops.setFrame(change.win, change.frame, ANIM, "enforce-layout", change.before)
+    end
+  end
+
   if name == "stacked" or name == "maxed" then
-    for i = #wins, 1, -1 do wins[i]:raise() end
+    for i = overlappingRaiseCount(wins), 1, -1 do
+      windowops.raise(wins[i], "enforce-overlapping-layout")
+    end
   end
 end
 
-local function applyAll()
+local function applyAllAtStartup()
   for _, screen in ipairs(orderedScreens()) do apply(screen) end
+end
+
+local function applyAffected(screenUUIDs)
+  for _, screen in ipairs(orderedScreens()) do
+    if screenUUIDs[uuid(screen)] then apply(screen) end
+  end
 end
 
 -- A dragged window takes the slot it was dropped on.
 local function dropReorder(win)
   local screen = win:screen()
-  local name = layoutOf[layoutKey(screen)]
+  local name = layoutOf[uuid(screen)]
   local before = table.concat(order[uuid(screen)] or {}, ",")
-  removeFromOrders(win:id())
+  local affected = removeFromOrders(win:id())
+  affected[uuid(screen)] = true
 
   if name then
     local wins = reconcile(screen) -- re-appends the dragged window
@@ -160,7 +217,7 @@ local function dropReorder(win)
     end
     table.insert(list, best, win:id())
 
-    -- Same order and already in its slot: nothing to do. Skipping applyAll
+    -- Same order and already in its slot: nothing to do. Skipping enforcement
     -- avoids z-order churn from stacked/maxed's raise on every mouse-up.
     local f = frames[best]
     if table.concat(list, ",") == before
@@ -169,7 +226,7 @@ local function dropReorder(win)
       return
     end
   end
-  applyAll() -- the source screen (if different) needs compacting too
+  applyAffected(affected)
 end
 
 -- ============================================================
@@ -192,7 +249,7 @@ local function notifySketchybar()
   for _, screen in ipairs(hs.screen.allScreens()) do
     local arr = arrByUUID[uuid(screen):upper()]
     if arr then
-      args[#args + 1] = string.format("LAYOUT_%d=%s", arr, layoutOf[layoutKey(screen)] or "none")
+      args[#args + 1] = string.format("LAYOUT_%d=%s", arr, layoutOf[uuid(screen)] or "none")
     end
   end
   hs.task.new(SKETCHYBAR, nil, args):start()
@@ -214,7 +271,7 @@ end
 
 function M.setLayout(name)
   local screen = currentScreen()
-  layoutOf[layoutKey(screen)] = name
+  layoutOf[uuid(screen)] = name
   hs.settings.set(SETTINGS_KEY, layoutOf)
   notifySketchybar()
 
@@ -225,7 +282,7 @@ function M.setLayout(name)
       removeFromOrders(win:id())
       table.insert(order[uuid(screen)], 1, win:id())
     else
-      win:raise()
+      windowops.raise(win, "disable-layout")
     end
   end
   apply(screen)
@@ -233,7 +290,7 @@ function M.setLayout(name)
 end
 
 function M.cycleLayout()
-  local cur = layoutOf[layoutKey(currentScreen())]
+  local cur = layoutOf[uuid(currentScreen())]
   local next = layouts.names[1]
   for i, name in ipairs(layouts.names) do
     if name == cur then next = layouts.names[i + 1] end -- nil after last = none
@@ -271,39 +328,24 @@ function M.moveToMonitor(n)
   local win = hs.window.focusedWindow()
   if not win then return end
 
-  if isSingleScreen() then -- monitor N = Space N; the window travels with us
-    local screen = hs.screen.mainScreen()
-    removeFromOrders(win:id())
-    suppress(3) -- covers the synthetic title-bar drag across the space switch
-    vmon.moveWindow(win, screen, n, function()
-      hs.timer.doAfter(0.3, function() apply(screen) end)
-    end)
-    return
-  end
-
   local screen = orderedScreens()[n]
   if not screen or win:screen() == screen then return end
+  local affected = {
+    [uuid(win:screen())] = true,
+    [uuid(screen)] = true,
+  }
   removeFromOrders(win:id())
   suppress(0.6)
-  win:moveToScreen(screen)
-  applyAll()
-  win:focus()
+  windowops.moveToScreen(win, screen, "move-to-monitor")
+  applyAffected(affected)
+  windowops.focus(win, "complete-move-to-monitor")
 end
 
 function M.focusMonitor(n)
-  if isSingleScreen() then -- monitor N = Space N
-    local screen = hs.screen.mainScreen()
-    vmon.switchTo(screen, n, function()
-      local wins = reconcile(screen)
-      if wins[1] then wins[1]:focus() end
-    end)
-    return
-  end
-
   local screen = orderedScreens()[n]
   if not screen then return end
-  local wins = reconcile(screen)
-  if wins[1] then wins[1]:focus() end
+  local win = frontmostOnScreen(screen)
+  if win then windowfocus.focus(win) end
   -- Mouse follows so summon targets the monitor you just focused.
   hs.mouse.absolutePosition(screen:frame().center)
 end
@@ -330,12 +372,8 @@ function M.cycleFocus(delta, mods)
 
   local screen = currentScreen()
   local n = 1
-  if isSingleScreen() then
-    n = vmon.currentIndex(screen)
-  else
-    for i, s in ipairs(orderedScreens()) do
-      if uuid(s) == uuid(screen) then n = i end
-    end
+  for i, s in ipairs(orderedScreens()) do
+    if uuid(s) == uuid(screen) then n = i end
   end
   cycle.press({
     key = "monitor",
@@ -385,15 +423,18 @@ function M.summon()
   local win = hs.window.focusedWindow()
   if not win then return end
   local target = hs.mouse.getCurrentScreen()
+  local affected = {}
   suppress(0.6)
   for _, w in ipairs(win:application():allWindows()) do
     if w:isStandard() and not w:isMinimized() and w:screen() ~= target then
+      affected[uuid(w:screen())] = true
+      affected[uuid(target)] = true
       removeFromOrders(w:id())
-      w:moveToScreen(target)
+      windowops.moveToScreen(w, target, "summon-app")
     end
   end
-  applyAll()
-  win:focus()
+  applyAffected(affected)
+  windowops.focus(win, "complete-summon-app")
 end
 
 -- Move all other apps' windows off the current monitor to the next one.
@@ -410,7 +451,7 @@ function M.pushAway()
       local app = w:application()
       if app and app:bundleID() ~= myBundle and not hidden[app:pid()] then
         hidden[app:pid()] = true
-        app:hide()
+        windowops.hideApp(app, w, "push-away-single-monitor")
       end
     end
     apply(currentScreen())
@@ -421,14 +462,17 @@ function M.pushAway()
   for i, s in ipairs(screens) do
     if s == screen then target = screens[(i % #screens) + 1] end
   end
+  local affected = {}
   suppress(0.6)
   for _, w in ipairs(managedOnScreen(screen)) do
     if w:application():bundleID() ~= win:application():bundleID() then
+      affected[uuid(screen)] = true
+      affected[uuid(target)] = true
       removeFromOrders(w:id())
-      w:moveToScreen(target)
+      windowops.moveToScreen(w, target, "push-away")
     end
   end
-  applyAll()
+  applyAffected(affected)
 end
 
 function M.toggleFloat()
@@ -445,15 +489,11 @@ end
 -- Continuous enforcement
 -- ============================================================
 
-local wf, spaceWatcher, dragTap -- keep references or they get garbage collected
+local wf, dragTap -- keep references or they get garbage collected
 
 function M.start()
-  -- Each Space has its own layout on a single screen: re-enforce on switch.
-  spaceWatcher = hs.spaces.watcher.new(function()
-    applyAll()
-    notifySketchybar()
-  end)
-  spaceWatcher:start()
+  local dragging = false
+
   wf = hs.window.filter.new(function(win)
     return win ~= nil and win:isStandard()
   end)
@@ -466,14 +506,16 @@ function M.start()
 
   wf:subscribe({ "windowDestroyed", "windowMinimized", "windowHidden" }, function(win)
     if not win then return end
-    removeFromOrders(win:id())
+    local affected = removeFromOrders(win:id())
     manual[win:id()] = nil
-    applyAll() -- the window object may no longer know its screen
+    applyAffected(affected)
   end)
 
-  wf:subscribe("windowMoved", function(win) -- fires once, after a drag/resize ends
+  wf:subscribe("windowMoved", function(win)
     if not win then return end
-    if suppressed() or floating.isFloating(win, manual) then return end
+    -- The filter emits after a pause in movement, even if the mouse button is
+    -- still held. Mouse drags are finalized exclusively by leftMouseUp below.
+    if dragging or suppressed() or floating.isFloating(win, manual) then return end
     dropReorder(win)
   end)
 
@@ -483,7 +525,6 @@ function M.start()
   -- ends; snap on mouse-up instead so it feels instant. The windowMoved
   -- subscription stays as fallback for non-mouse moves (its late firing is
   -- absorbed by the suppress() from our apply).
-  local dragging = false
   local types = hs.eventtap.event.types
   dragTap = hs.eventtap.new({ types.leftMouseDragged, types.leftMouseUp }, function(e)
     if e:getType() == types.leftMouseDragged then
@@ -502,7 +543,7 @@ function M.start()
   end)
   dragTap:start()
 
-  applyAll()
+  applyAllAtStartup()
   notifySketchybar()
 end
 

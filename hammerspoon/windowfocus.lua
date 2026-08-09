@@ -2,6 +2,7 @@
 -- Build the native module with: native/build-windowfocus.sh
 
 local M = {}
+local windowops = require("windowops")
 
 package.cpath = hs.configdir .. "/native/?.so;" .. package.cpath
 local loaded, native = pcall(require, "windowfocus_native")
@@ -13,9 +14,10 @@ function M.focus(win)
   if native then
     local app = win:application()
     if app then
+      windowops.log("focus", win, "windowserver", "method=windowserver")
       local ok, err = native.focus(app:pid(), win:id())
       if ok then
-        win:raise()
+        windowops.raise(win, "complete-windowserver-focus")
         return true
       end
       hs.printf("windowfocus: native focus failed, using public API fallback: %s", err)
@@ -24,8 +26,8 @@ function M.focus(win)
 
   -- Public Hammerspoon focus activates the app's remembered window first;
   -- becomeMain() corrects the target but may produce a visible intermediate.
-  win:focus()
-  win:becomeMain()
+  windowops.focus(win, "windowserver-fallback")
+  windowops.becomeMain(win, "correct-windowserver-fallback-target")
   return false
 end
 

@@ -6,6 +6,7 @@
 local cycle = require("cycle")
 local iconflash = require("iconflash")
 local recency = require("recency")
+local windowops = require("windowops")
 
 local M = {}
 
@@ -35,7 +36,7 @@ local function press(mods, bundleID)
 
   local app = hs.application.get(bundleID)
   if not app then
-    hs.application.launchOrFocusByBundleID(bundleID)
+    windowops.launchOrFocus(bundleID, "app-shortcut-launch")
     flash(bundleID, nil, false)
     return
   end
@@ -56,7 +57,7 @@ local function press(mods, bundleID)
   if not win then
     -- ponytail: reopen via launchOrFocus makes most apps create a window;
     -- add per-app "New Window" menu handling if some app doesn't.
-    hs.application.launchOrFocusByBundleID(bundleID)
+    windowops.launchOrFocus(bundleID, "app-shortcut-create-window")
     flash(bundleID, nil, false)
   end
 end
