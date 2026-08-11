@@ -4,8 +4,6 @@
 -- (id, app, display, focused) is a contract between the two — change one side
 -- and you must change the other.
 
-local iconflash = require("iconflash")
-
 local M = {}
 
 local STATE_PATH = os.getenv("HOME") .. "/.cache/sketchybar-windows.json"
@@ -15,7 +13,6 @@ local SETTLE = 0.6    -- accessibility reports a new space's windows a beat late
 
 local publishTimer, settleTimer, spacesWatcher, screenWatcher
 local lastPayload
-local schedule -- defined below; publish defers back onto it
 
 -- Only what the strip can draw: standard windows of visible apps on the
 -- current space. Sorted by id so items append in a stable order.
@@ -62,11 +59,6 @@ local function write(payload)
 end
 
 local function publish()
-  -- The window walk costs ~50ms of accessibility calls on the main thread,
-  -- which the icon flash animating alongside it would pay for in dropped
-  -- frames. A focus is what triggers both, so wait the flash out.
-  if iconflash.isAnimating() then return schedule() end
-
   local wins = records()
   -- hs.json.encode turns an empty Lua table into an object, not an array.
   local payload = #wins > 0 and hs.json.encode(wins) or "[]"
@@ -77,7 +69,7 @@ local function publish()
   hs.task.new(SKETCHYBAR, nil, { "--trigger", "hs_windows_changed" }):start()
 end
 
-function schedule()
+local function schedule()
   if publishTimer then publishTimer:stop() end
   publishTimer = hs.timer.doAfter(COALESCE, publish)
 end

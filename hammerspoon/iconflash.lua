@@ -1,16 +1,28 @@
 -- Zooming, fading app-icon flash: quick visual confirmation of which app a
 -- focus shortcut targeted, drawn in the middle of the focused window's screen.
+--
+-- The animation belongs to Core Animation, which interpolates it in the render
+-- server, so main-thread work in Hammerspoon cannot stutter it. Build the
+-- native module with: native/build-iconflash.sh. Without it the canvas
+-- fallback draws the same curves from a Lua timer, and does drop frames when
+-- the main thread is busy.
 
 local crt = require("crt")
 
 local M = {}
 
-local canvas, timer
-
 local START, FINISH = 90, 180 -- icon square, points
 local DURATION = 0.35
-local FPS = 60
+local FPS = 60 -- fallback only: the native path runs no frame loop
 
+package.cpath = hs.configdir .. "/native/?.so;" .. package.cpath
+local loaded, native = pcall(require, "iconflash_native")
+if not loaded then
+  hs.printf("iconflash: native module unavailable, using canvas fallback: %s", native)
+  native = nil
+end
+
+local canvas, timer
 local icons = {} -- bundleID -> hs.image (false = lookup failed)
 
 local function icon(bundleID)
@@ -20,23 +32,18 @@ local function icon(bundleID)
   return icons[bundleID] or nil
 end
 
-function M.hide()
+local function stopCanvas()
   if timer then timer:stop(); timer = nil end
   if canvas then canvas:delete(); canvas = nil end
 end
 
--- True while frames are being drawn. Main-thread work of any weight run now
--- lands as dropped frames, so callers that can wait should.
-function M.isAnimating()
-  return timer ~= nil
-end
-
-function M.flash(bundleID, screen)
+-- The curves the native path samples into keyframes, stepped from a timer.
+local function canvasFlash(bundleID, frame)
   local img = icon(bundleID)
   if not img then return end
-  M.hide()
+  stopCanvas()
 
-  canvas = hs.canvas.new(crt.centerFrame(screen, FINISH, FINISH))
+  canvas = hs.canvas.new(frame)
   local inset = (FINISH - START) / 2
   canvas[1] = {
     type = "image",
@@ -51,7 +58,7 @@ function M.flash(bundleID, screen)
   timer = hs.timer.doEvery(1 / FPS, function()
     local t = (hs.timer.secondsSinceEpoch() - t0) / DURATION
     if t >= 1 then
-      M.hide()
+      stopCanvas()
       return
     end
     local eased = 1 - (1 - t) ^ 2 -- ease-out zoom
@@ -60,6 +67,16 @@ function M.flash(bundleID, screen)
     canvas:elementAttribute(1, "frame", { x = off, y = off, w = size, h = size })
     canvas:alpha(1 - t * t) -- fade accelerates toward the end
   end)
+end
+
+function M.flash(bundleID, screen)
+  local frame = crt.centerFrame(screen, FINISH, FINISH)
+  if native then
+    local ok, err = native.flash(bundleID, frame.x, frame.y, FINISH, START / FINISH, DURATION)
+    if ok then return end
+    hs.printf("iconflash: native flash failed, using canvas fallback: %s", err)
+  end
+  canvasFlash(bundleID, frame)
 end
 
 -- Flash for a window that just took focus: its app's icon, on its own screen.

@@ -63,5 +63,18 @@ WindowServer APIs and falls back to Hammerspoon's public focus sequence if they
 are unavailable. Rebuild it with `native/build-windowfocus.sh` after changing
 machines, architectures, or Hammerspoon's Lua version.
 
+**Icon flash**:
+The app icon that zooms and fades in the middle of a screen to name where a
+press landed. App shortcuts ask for it and nothing else does: window cycling,
+monitor focus and clicks on the SketchyBar strip stay silent, and one hyper-hold
+flashes once rather than per step. The native `iconflash` module draws it as a
+Core Animation animation, which the render server interpolates, so main-thread
+work in Hammerspoon cannot stutter it; without the module a canvas fallback
+steps the same curves from a Lua timer and does drop frames under load. The
+flash is drawn after the focus completes, since a cross-display focus blocks the
+main thread long enough to eat an animation that started ahead of it. Rebuild it
+with `native/build-iconflash.sh` after changing machines, architectures, or
+Hammerspoon's Lua version.
+
 **Reveal**:
 The moment the window list becomes visible. Monitor and all-window lists reveal when hyper has been held past the reveal delay, or on a second press during the same hold; app-window lists reveal only on the second press, never from just holding. Focus still changes on every press; the list is only a map. The list hides when hyper is released.

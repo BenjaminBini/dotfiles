@@ -1,7 +1,5 @@
 -- Logged wrappers for every window mutation initiated by this config.
 
-local iconflash = require("iconflash")
-
 local M = {}
 local console = hs.console
 local styledtext = hs.styledtext
@@ -156,15 +154,9 @@ end
 -- Lines are built and printed off the critical path of the operation they
 -- describe: the accessibility reads behind the columns cost ~1ms, and up to
 -- 13ms against an app that is busy activating, plus ~1ms for the console
--- write. Queued work waits out the icon flash — dropped frames there are
--- visible, a log line arriving 50ms late is not. The columns therefore
--- describe the window as of the flush; what an operation changed goes in
--- params, which is built eagerly by the caller.
+-- write. The columns therefore describe the window as of the flush; what an
+-- operation changed goes in params, which the caller builds eagerly.
 local function flush()
-  if iconflash.isAnimating() then
-    flushTimer = hs.timer.doAfter(FLUSH_DELAY, flush)
-    return
-  end
   flushTimer = nil
   local queued = pending
   pending = {}
