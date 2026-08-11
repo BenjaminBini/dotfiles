@@ -82,14 +82,18 @@ widgets (WiFi, Battery, CPU, Volume) → Calendar/Menu
 
 ## Window Strip
 
-Each display shows a single space, so the strip lists the windows on that display — one entry per app, with the extra
-windows of the focused app surfacing in a popup.
+Each display shows a single space, so the strip lists the windows on that display — one entry per app, with an app's
+extra windows kept hidden. A hairline in the app's own icon color sits on the bar's top border to mark the focused app.
 
 Hammerspoon owns the window state. On every window event it writes
-`~/.cache/sketchybar-windows.json` (`id`, `app`, `title`, `display`, `focused`) and fires
+`~/.cache/sketchybar-windows.json` (`id`, `app`, `display`, `focused`) and fires
 `sketchybar --trigger hs_windows_changed`; `helpers/spaces/windows.lua` reads it back. Clicking an entry calls
-`hs -c 'hsFocusWindow(<id>)'`. The producer lives in the "Publish window state to SketchyBar" block of
-`~/.hammerspoon/init.lua` — change the JSON shape on one side and you must change the other.
+`hs -c 'hsFocusWindow(<id>)'`.
+
+The producer is `hammerspoon/sbwindows.lua` (deployed to `~/.config/hammerspoon`), started from its `init.lua`,
+which also defines the `hsFocusWindow` global the click scripts call. `display` is a CGDirectDisplayID that
+`helpers/spaces/bar.lua` maps to an arrangement id. Change the JSON shape on one side and you must change the other:
+with no producer running, the strip silently keeps drawing whatever the cache file last held.
 
 ## Testing Guidelines
 

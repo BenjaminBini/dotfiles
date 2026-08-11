@@ -3,7 +3,6 @@ local app_icons = require("helpers.app_icons")
 local bar_helper = require("helpers.spaces.bar")
 local colors = require("colors")
 local logger = require("logger")
-local popup = require("helpers.spaces.popup")
 local settings = require("settings")
 local windows_helper = require("helpers.spaces.windows")
 
@@ -11,7 +10,6 @@ local HS_BIN = "/opt/homebrew/bin/hs"
 local MINIMUM_APP_COLOR = colors.app_icon_colors["Spotify"]
 
 local focused_app_key = nil
-local focused_window_id = nil
 local windows_by_id = {}
 local state_sync_generation = 0
 
@@ -49,17 +47,26 @@ local function window_app_label(window)
     return settings.workspace.app_labels[app_name] or (app_name:gsub("^Microsoft ", ""))
 end
 
--- A hairline along the top edge marks the focused app, in the same phosphor
--- green the widgets on the right of the bar use. The item's background is what
--- draws it: shrunk to a couple of pixels and pushed up clear of the label.
+-- A stripe marks the focused app, in that app's own icon color. The item's
+-- background is what draws it: raised to the top edge of the bar, where it
+-- paints over the bar's own border for the width of the item.
+--
+-- Unfocused items get drawing=false and nothing else: SketchyBar re-enables
+-- background drawing as a side effect of any background.color it receives, so
+-- passing a color here would light up every item in the strip.
 local function window_focus_indicator(window)
+    if window_app_key(window) ~= focused_app_key then
+        return { drawing = false }
+    end
+
+    local height = settings.workspace.focus_indicator_height
     return {
-        drawing = window_app_key(window) == focused_app_key,
-        color = colors.crt.phosphor,
+        drawing = true,
+        color = window_icon_color(window),
         border_width = 0,
         corner_radius = 0,
-        height = settings.workspace.focus_indicator_height,
-        y_offset = settings.workspace.focus_indicator_offset,
+        height = height,
+        y_offset = math.floor(settings.bar.height / 2 - height / 2),
         padding_left = 0,
         padding_right = 0
     }
@@ -74,13 +81,8 @@ local function sorted_window_ids()
     return ids
 end
 
-local function update_focus_popup()
-    popup.refresh(windows_by_id, sorted_window_ids, focused_app_key, focused_window_id, window_app_key,
-        window_item_name)
-end
-
 -- One item represents each app on a display, even when that app has several
--- windows there; the extra windows stay hidden and surface in the popup.
+-- windows there; the extra windows stay hidden.
 local function reconcile_window_items()
     local seen_apps = {}
 
@@ -100,8 +102,6 @@ local function reconcile_window_items()
             background = window_focus_indicator(window)
         })
     end
-
-    update_focus_popup()
 end
 
 local function remove_window_item(window_id)
@@ -207,11 +207,9 @@ local function sync_state()
             if generation ~= state_sync_generation then return current_windows end
 
             focused_app_key = nil
-            focused_window_id = nil
-            for window_id, window in pairs(current_windows) do
+            for _, window in pairs(current_windows) do
                 if window.focused then
                     focused_app_key = window_app_key(window)
-                    focused_window_id = window_id
                     break
                 end
             end
@@ -233,19 +231,11 @@ local function setup_observers()
             end, handle_error)
     end)
 
-    -- Hammerspoon fires this the moment the hyper combo is released, so the
-    -- window-list popup disappears as soon as you stop navigating.
-    sbar.add("event", "spaces_popup_hide")
-    observer:subscribe("spaces_popup_hide", function()
-        popup.hide()
-    end)
-
     logger.success("SUCCESS - LISTENERS_INIT - Event listeners set up")
 end
 
 local function run()
     logger.startup("START - WINDOWS_INIT - Initializing window items")
-    popup.init()
     return sync_state()
         :next(function()
             logger.success("SUCCESS - WINDOWS_INIT - Window items initialized")

@@ -1,5 +1,7 @@
 -- Zooming, fading app-icon flash: quick visual confirmation of which app a
--- focus shortcut targeted, centered on the screen of the focused window.
+-- focus shortcut targeted, drawn in the middle of the focused window's screen.
+
+local crt = require("crt")
 
 local M = {}
 
@@ -23,19 +25,18 @@ function M.hide()
   if canvas then canvas:delete(); canvas = nil end
 end
 
+-- True while frames are being drawn. Main-thread work of any weight run now
+-- lands as dropped frames, so callers that can wait should.
+function M.isAnimating()
+  return timer ~= nil
+end
+
 function M.flash(bundleID, screen)
   local img = icon(bundleID)
   if not img then return end
   M.hide()
 
-  screen = screen or hs.screen.mainScreen()
-  local sf = screen:frame()
-  canvas = hs.canvas.new({
-    x = sf.x + (sf.w - FINISH) / 2,
-    y = sf.y + (sf.h - FINISH) / 2,
-    w = FINISH,
-    h = FINISH,
-  })
+  canvas = hs.canvas.new(crt.centerFrame(screen, FINISH, FINISH))
   local inset = (FINISH - START) / 2
   canvas[1] = {
     type = "image",
@@ -59,6 +60,14 @@ function M.flash(bundleID, screen)
     canvas:elementAttribute(1, "frame", { x = off, y = off, w = size, h = size })
     canvas:alpha(1 - t * t) -- fade accelerates toward the end
   end)
+end
+
+-- Flash for a window that just took focus: its app's icon, on its own screen.
+function M.flashWindow(win)
+  local app = win and win:application()
+  local bundleID = app and app:bundleID()
+  if not bundleID then return end
+  M.flash(bundleID, win:screen())
 end
 
 return M

@@ -22,7 +22,8 @@ return {
             y = 0
         },
         background = colors.crt.screen,
-        border = colors.with_alpha(colors.crt.dim, 0.72)
+        border = colors.with_alpha(colors.crt.dim, 0.72),
+        border_width = 1
     },
     items = {
         height = 26,
@@ -48,8 +49,10 @@ return {
     workspace = {
         number_width = 28,
         group_margin = 6,
-        focus_indicator_height = 2,
-        focus_indicator_offset = 12,
+        -- Thickness of the focused app's stripe. Keep it even and at least
+        -- bar.border_width: it sits on the bar's top edge and covers the
+        -- border there.
+        focus_indicator_height = 4,
         app_padding = 5,
         app_label_gap = 3,
         app_label_size = 11,
@@ -63,9 +66,6 @@ return {
             ["Google Chrome"] = "Chrome"
         },
         inactive_alpha = 0.82,
-        -- Auto-hide the window-list popup after this many seconds with no focus
-        -- change. 0 disables the timeout (popup stays until the app has one window).
-        popup_idle_timeout = 3,
         app_icon = {
             family = "sketchybar-app-font",
             style = "Regular",

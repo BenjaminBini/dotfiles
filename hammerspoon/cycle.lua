@@ -12,7 +12,7 @@ local M = {}
 local REVEAL_DELAY = 0.35
 local FOCUS_DELAY = 0.03
 
-local session -- { key, mods, title, wins, items, idx, presses, revealed, timer, tap, focusTimer }
+local session -- { key, mods, title, wins, items, idx, presses, revealed, flash, flashed, timer, tap, focusTimer }
 
 local iconCache = {} -- bundleID -> hs.image (false = lookup failed)
 
@@ -34,10 +34,12 @@ local function flushFocus(s)
   if s.focusTimer then s.focusTimer:stop(); s.focusTimer = nil end
   local w = s.wins[s.idx]
   if not w then return end
-  pcall(function() windowfocus.focus(w) end)
-  -- After the focus, not before: focus() blocks the runloop long enough to
-  -- visibly freeze anything the callback animates.
-  if s.onFocus then s.onFocus(w, s.revealed) end
+  -- In a session that flashes, only the focus that opens it does: it announces
+  -- the app you jumped to. Steps within the same hold are already announced by
+  -- the list overlay, so a flash per step is just noise.
+  local flash = s.flash and not s.flashed
+  s.flashed = true
+  pcall(function() windowfocus.focus(w, { flash = flash }) end)
 end
 
 local function endSession()
@@ -128,9 +130,9 @@ local function startSession(opts)
     wins = wins,
     items = items,
     idx = currentIndex(wins),
-    onFocus = opts.onFocus,
     presses = 0,
     revealed = false,
+    flash = opts.flash == true,
     revealOnHold = opts.revealOnHold ~= false,
     tap = watchRelease(opts.mods),
     timer = hs.timer.doAfter(REVEAL_DELAY, onHoldTimer),
@@ -146,10 +148,10 @@ end
 -- opts: key (session identity), mods, title, list() -> windows (frozen at
 -- session start), label(win) -> string, delta (default 1), revealOnHold
 -- (default true; false = the list reveals only on a second press, never
--- from just holding), onFocus(win, revealed) -> called after each coalesced
--- focus actually lands. list() runs only when the session starts. Returns
--- the window stepped to (nil when there was nothing to cycle) and whether
--- the list is revealed.
+-- from just holding), flash (default false; true flashes the app icon on the
+-- focus that opens the session). list() runs only when the session starts.
+-- Returns the window stepped to (nil when there was nothing to cycle) and
+-- whether the list is revealed.
 function M.press(opts)
   if session and session.key ~= opts.key then endSession() end
   if not session then startSession(opts) end

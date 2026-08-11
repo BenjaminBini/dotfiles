@@ -1,4 +1,5 @@
--- CRT-styled toast: a short self-hiding message near the bottom of a screen.
+-- CRT-styled toast: a short self-hiding message centered along the bottom
+-- edge of a screen.
 
 local crt = require("crt")
 
@@ -9,7 +10,6 @@ local canvas, timer
 local TEXT_SIZE = 14
 local CHAR_W = TEXT_SIZE * 0.62 -- Menlo advance width
 local PAD_X, PAD_Y = 18, 10
-local BOTTOM_MARGIN = 80
 local DURATION = 1.6
 
 function M.hide()
@@ -22,15 +22,9 @@ function M.show(msg, screen)
   msg = string.upper(msg)
   screen = screen or hs.screen.mainScreen()
 
-  local sf = screen:frame()
   local w = math.ceil(#msg * CHAR_W) + 2 * PAD_X
   local h = TEXT_SIZE + 2 * PAD_Y + 4
-  canvas = hs.canvas.new({
-    x = sf.x + (sf.w - w) / 2,
-    y = sf.y + sf.h - BOTTOM_MARGIN - h,
-    w = w,
-    h = h,
-  })
+  canvas = hs.canvas.new(crt.bottomCenterFrame(screen, w, h))
 
   crt.beginPanel(canvas)
   canvas[#canvas + 1] = {

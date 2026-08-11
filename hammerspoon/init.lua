@@ -8,8 +8,17 @@ hs.hotkey.bind({ "cmd", "ctrl" }, "r", hs.reload)
 
 local appfocus = require("appfocus")
 local recency = require("recency")
+local sbwindows = require("sbwindows")
 local toast = require("toast")
+local windowfocus = require("windowfocus")
 local wm = require("wm")
+
+-- Called by name from SketchyBar's window strip: each entry's click script is
+-- `hs -c 'hsFocusWindow(<id>)'`.
+function hsFocusWindow(id)
+  local win = hs.window.get(tonumber(id))
+  if win then windowfocus.focus(win) end
+end
 
 local hyper = { "cmd", "alt", "ctrl" }
 local hypershift = { "cmd", "alt", "ctrl", "shift" }
@@ -25,6 +34,7 @@ local appKeys = {
   V = "com.microsoft.VSCode",
   C = "com.anthropic.claudefordesktop",
   X = "com.openai.codex",
+  Q = "com.jinghaoshe.qspace.pro",
 }
 
 for key, bundleID in pairs(appKeys) do
@@ -62,11 +72,15 @@ hs.hotkey.bind(hypershift, "L", wm.cycleLayout)
 hs.hotkey.bind(hyper, "space", wm.summon)
 hs.hotkey.bind(hypershift, "space", wm.pushAway)
 
+-- Debug panel
+local debugpanel = require("debugpanel")
+hs.hotkey.bind(hyper, "D", debugpanel.toggle)
+
 -- Cheatsheet
 local cheatsheet = require("cheatsheet")
 local sections = {
   { title = "Focus", items = {
-    { "hyper A/F/S/M/O/T/V/C/X", "focus app / cycle its windows" },
+    { "hyper A/F/S/M/O/T/V/C/X/Q", "focus app / cycle its windows" },
     { "hyper 1/2/3", "focus monitor" },
     { "hyper J/K", "next / prev window on monitor" },
     { "hyper tab", "cycle all windows" },
@@ -88,12 +102,14 @@ local sections = {
   } },
   { title = "Misc", items = {
     { "hyper H", "this cheatsheet" },
+    { "hyper D", "window state debug panel" },
     { "⌘⌃ R", "reload Hammerspoon" },
   } },
 }
 hs.hotkey.bind(hyper, "H", function() cheatsheet.toggle(sections) end)
 
 recency.start()
+sbwindows.start()
 wm.start()
 
 toast.show("Hammerspoon loaded")

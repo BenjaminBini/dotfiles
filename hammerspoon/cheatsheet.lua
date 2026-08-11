@@ -44,14 +44,8 @@ local function rowCount(sections)
 end
 
 local function buildCanvas(screen, sections)
-  local sf = screen:frame()
   local h = PAD * 2 + rowCount(sections) * ROW_H
-  local canvas = hs.canvas.new({
-    x = sf.x + (sf.w - W) / 2,
-    y = sf.y + (sf.h - h) / 2,
-    w = W,
-    h = h,
-  })
+  local canvas = hs.canvas.new(crt.panelFrame(screen, W, h))
 
   crt.beginPanel(canvas)
 

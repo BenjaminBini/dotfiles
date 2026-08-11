@@ -1,9 +1,14 @@
 -- Logged wrappers for every window mutation initiated by this config.
 
+local iconflash = require("iconflash")
+
 local M = {}
 local console = hs.console
 local styledtext = hs.styledtext
 local lastLogSecond
+local pending, flushTimer = {}, nil
+
+local FLUSH_DELAY = 0.05
 
 local GOLDEN_RATIO_CONJUGATE = 0.618033988749895
 local LOG_FONT = { name = "Menlo", size = 12 }
@@ -113,13 +118,11 @@ local function frameDetails(frame)
   return string.format("{x=%.0f,y=%.0f,w=%.0f,h=%.0f}", frame.x, frame.y, frame.w, frame.h)
 end
 
-local function beginLogEntry()
-  local second = os.time()
+local function beginLogEntry(second)
   if lastLogSecond and second ~= lastLogSecond then
     console.printStyledtext("")
   end
   lastLogSecond = second
-  return second
 end
 
 local function operationColor(second, action)
@@ -133,8 +136,8 @@ local function operationColor(second, action)
   }
 end
 
-local function printOperation(action, message, params)
-  local second = beginLogEntry()
+local function printOperation(action, message, params, second)
+  beginLogEntry(second)
   local timestamp = os.date("%Y-%m-%d %H:%M:%S", second)
   local timestampedMessage = timestamp .. ": " .. message
   if params and params ~= "" then
@@ -150,17 +153,50 @@ local function printOperation(action, message, params)
   }))
 end
 
+-- Lines are built and printed off the critical path of the operation they
+-- describe: the accessibility reads behind the columns cost ~1ms, and up to
+-- 13ms against an app that is busy activating, plus ~1ms for the console
+-- write. Queued work waits out the icon flash — dropped frames there are
+-- visible, a log line arriving 50ms late is not. The columns therefore
+-- describe the window as of the flush; what an operation changed goes in
+-- params, which is built eagerly by the caller.
+local function flush()
+  if iconflash.isAnimating() then
+    flushTimer = hs.timer.doAfter(FLUSH_DELAY, flush)
+    return
+  end
+  flushTimer = nil
+  local queued = pending
+  pending = {}
+  for _, entry in ipairs(queued) do entry() end
+end
+
+local function defer(entry)
+  pending[#pending + 1] = entry
+  if not flushTimer then flushTimer = hs.timer.doAfter(FLUSH_DELAY, flush) end
+end
+
+-- Shared with the panels so they name screens and clip text the way the log does.
+M.screenLabel = screenLabel
+M.truncate = truncate
+
 function M.log(action, win, reason, params)
-  local id, appName, screenName, title = windowDetails(win)
-  printOperation(action, string.format(
-    "[win] %s",
-    operationDetails(action, reason, screenName, appName, id, title)), params)
+  local second = os.time()
+  defer(function()
+    local id, appName, screenName, title = windowDetails(win)
+    printOperation(action, string.format(
+      "[win] %s",
+      operationDetails(action, reason, screenName, appName, id, title)), params, second)
+  end)
 end
 
 function M.launchOrFocus(bundleID, reason)
-  printOperation("launch-or-focus-app", string.format(
-    "[win] %s",
-    operationDetails("launch-or-focus-app", reason, "", bundleID, "-", "")))
+  local second = os.time()
+  defer(function()
+    printOperation("launch-or-focus-app", string.format(
+      "[win] %s",
+      operationDetails("launch-or-focus-app", reason, "", bundleID, "-", "")), nil, second)
+  end)
   return hs.application.launchOrFocusByBundleID(bundleID)
 end
 

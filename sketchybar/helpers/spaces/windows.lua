@@ -3,8 +3,7 @@ local exec = require("helpers.exec")
 local logger = require("logger")
 
 -- Hammerspoon writes this file on every window event and then fires
--- hs_windows_changed. See the "Publish window state to SketchyBar" block in
--- ~/.hammerspoon/init.lua for the producer.
+-- hs_windows_changed. The producer is ~/.config/hammerspoon/sbwindows.lua.
 local STATE_PATH = os.getenv("HOME") .. "/.cache/sketchybar-windows.json"
 
 local windows = {}

@@ -25,6 +25,48 @@ M.glow = {
 
 local SCAN_SPACING = 3
 
+-- Docked panels sit in the bottom-right corner, inset far enough to clear
+-- SketchyBar (layouts.gaps.bottom) with the same gutter the layouts use.
+M.margin = { right = 20, bottom = 80 }
+
+function M.panelFrame(screen, w, h)
+  local sf = (screen or hs.screen.mainScreen()):frame()
+  return {
+    x = sf.x + sf.w - w - M.margin.right,
+    y = sf.y + sf.h - h - M.margin.bottom,
+    w = w,
+    h = h,
+  }
+end
+
+-- Dead center of the screen.
+function M.centerFrame(screen, w, h)
+  local sf = (screen or hs.screen.mainScreen()):frame()
+  return {
+    x = sf.x + (sf.w - w) / 2,
+    y = sf.y + (sf.h - h) / 2,
+    w = w,
+    h = h,
+  }
+end
+
+-- Centered along the bottom edge, on the same line as the docked panels.
+function M.bottomCenterFrame(screen, w, h)
+  local sf = (screen or hs.screen.mainScreen()):frame()
+  return {
+    x = sf.x + (sf.w - w) / 2,
+    y = sf.y + sf.h - h - M.margin.bottom,
+    w = w,
+    h = h,
+  }
+end
+
+-- Tallest a docked panel can be on `screen` before it runs off the top.
+function M.panelMaxHeight(screen)
+  local sf = (screen or hs.screen.mainScreen()):frame()
+  return sf.h - M.margin.bottom - 40
+end
+
 -- Square panel background. action="fill" everywhere: canvas rectangles
 -- default to strokeAndFill, and the implicit opaque stroke is thicker than
 -- a hairline.

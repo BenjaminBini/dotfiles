@@ -15,7 +15,7 @@ sbar.bar({
     margin = 0,
     y_offset = 0,
     corner_radius = 0,
-    border_width = 1,
+    border_width = settings.bar.border_width,
     border_color = settings.bar.border,
     blur_radius = 0
 })

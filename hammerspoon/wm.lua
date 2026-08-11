@@ -110,24 +110,33 @@ local function removeFromOrders(id)
   return affected
 end
 
--- Sync a screen's slot list with reality: drop dead ids, append newcomers.
--- Returns the windows in slot order.
-local function reconcile(screen)
-  local id = uuid(screen)
-  local live, byId = managedOnScreen(screen), {}
+-- Slot list reconciled with reality: known ids in their recorded order minus
+-- the dead ones, then newcomers by id. Pure — callers decide whether the
+-- result is written back, so read-only views can ask without side effects.
+local function slotOrder(list, live)
+  local byId = {}
   for _, w in ipairs(live) do byId[w:id()] = w end
 
   local wins, seen = {}, {}
-  for _, wid in ipairs(order[id] or {}) do
+  for _, wid in ipairs(list or {}) do
     if byId[wid] and not seen[wid] then
       seen[wid] = true
       wins[#wins + 1] = byId[wid]
     end
   end
-  table.sort(live, function(a, b) return a:id() < b:id() end)
-  for _, w in ipairs(live) do
+
+  local newcomers = { table.unpack(live) }
+  table.sort(newcomers, function(a, b) return a:id() < b:id() end)
+  for _, w in ipairs(newcomers) do
     if not seen[w:id()] then wins[#wins + 1] = w end
   end
+  return wins
+end
+
+-- Sync a screen's slot list with reality. Returns the windows in slot order.
+local function reconcile(screen)
+  local id = uuid(screen)
+  local wins = slotOrder(order[id], managedOnScreen(screen))
 
   local list = {}
   for i, w in ipairs(wins) do list[i] = w:id() end
@@ -278,6 +287,26 @@ local function notifyFloat()
   local state = "none"
   if win then state = floating.isFloating(win, manual) and "float" or "tile" end
   hs.task.new(SKETCHYBAR, nil, { "--trigger", "wm_float_change", "FLOAT=" .. state }):start()
+end
+
+-- Read-only view of the engine's state for the debug panel, monitors left to
+-- right. Slot lists are computed, not written back: inspecting must not move
+-- windows or reorder slots.
+function M.internals()
+  local screens = {}
+  for i, screen in ipairs(orderedScreens()) do
+    screens[i] = {
+      screen = screen,
+      layout = layoutOf[uuid(screen)],
+      slots = slotOrder(order[uuid(screen)], managedOnScreen(screen)),
+      focusable = focusableOnScreen(screen),
+    }
+  end
+
+  local manualCopy = {}
+  for id, forced in pairs(manual) do manualCopy[id] = forced end
+
+  return { screens = screens, manual = manualCopy, suppressed = suppressed() }
 end
 
 -- Called by the sketchybar item on its init to pull the current state.

@@ -30,14 +30,8 @@ function M.hide()
 end
 
 local function buildCanvas(screen, title, items, active)
-  local sf = screen:frame()
   local h = HEADER_H + ROW_H * #items + PAD
-  local canvas = hs.canvas.new({
-    x = sf.x + (sf.w - W) / 2,
-    y = sf.y + sf.h * 0.3,
-    w = W,
-    h = h,
-  })
+  local canvas = hs.canvas.new(crt.panelFrame(screen, W, h))
 
   -- One batched appendElements call: appending element-by-element crosses
   -- the Lua/ObjC bridge per element and makes the reveal visibly slow.
