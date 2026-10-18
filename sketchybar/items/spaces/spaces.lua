@@ -4,12 +4,14 @@ local bar_helper = require("helpers.spaces.bar")
 local colors = require("colors")
 local logger = require("logger")
 local settings = require("settings")
+local stripe = require("helpers.spaces.stripe")
 local windows_helper = require("helpers.spaces.windows")
 
 local HS_BIN = "/opt/homebrew/bin/hs"
 local MINIMUM_APP_COLOR = colors.app_icon_colors["Spotify"]
 
 local focused_app_key = nil
+local focused_display = nil
 local windows_by_id = {}
 local state_sync_generation = 0
 
@@ -20,6 +22,10 @@ end
 
 local function window_item_name(window_id)
     return "window." .. window_id
+end
+
+local function focus_click_script(window_id)
+    return HS_BIN .. " -c 'hsFocusWindow(" .. window_id .. ")'"
 end
 
 -- Each display holds a single space, so a window's display is all the grouping
@@ -47,31 +53,6 @@ local function window_app_label(window)
     return settings.workspace.app_labels[app_name] or (app_name:gsub("^Microsoft ", ""))
 end
 
--- A stripe marks the focused app, in that app's own icon color. The item's
--- background is what draws it: raised to the top edge of the bar, where it
--- paints over the bar's own border for the width of the item.
---
--- Unfocused items get drawing=false and nothing else: SketchyBar re-enables
--- background drawing as a side effect of any background.color it receives, so
--- passing a color here would light up every item in the strip.
-local function window_focus_indicator(window)
-    if window_app_key(window) ~= focused_app_key then
-        return { drawing = false }
-    end
-
-    local height = settings.workspace.focus_indicator_height
-    return {
-        drawing = true,
-        color = window_icon_color(window),
-        border_width = 0,
-        corner_radius = 0,
-        height = height,
-        y_offset = math.floor(settings.bar.height / 2 - height / 2),
-        padding_left = 0,
-        padding_right = 0
-    }
-end
-
 local function sorted_window_ids()
     local ids = {}
     for id in pairs(windows_by_id) do
@@ -82,9 +63,11 @@ local function sorted_window_ids()
 end
 
 -- One item represents each app on a display, even when that app has several
--- windows there; the extra windows stay hidden.
+-- windows there; the extra windows stay hidden. Returns the focused app's item
+-- and the last item of its display, which together place the focus stripe.
 local function reconcile_window_items()
     local seen_apps = {}
+    local focused_item, last_focused_display_item = nil, nil
 
     for _, window_id in ipairs(sorted_window_ids()) do
         local window = windows_by_id[window_id]
@@ -92,16 +75,44 @@ local function reconcile_window_items()
         local visible = not seen_apps[app_key]
         seen_apps[app_key] = true
 
-        sbar.set(window_item_name(window_id), {
+        local item_name = window_item_name(window_id)
+        if visible and window.display == focused_display then
+            last_focused_display_item = item_name
+            if app_key == focused_app_key then
+                focused_item = {
+                    name = item_name,
+                    color = window_icon_color(window),
+                    click_script = focus_click_script(window_id)
+                }
+            end
+        end
+
+        sbar.set(item_name, {
             drawing = visible,
             icon = { color = window_icon_color(window) },
             label = {
                 string = window_app_label(window),
                 color = window_icon_color(window)
-            },
-            background = window_focus_indicator(window)
+            }
         })
     end
+
+    return focused_item, last_focused_display_item
+end
+
+-- A click moves the stripe right away instead of waiting for Hammerspoon's
+-- state round trip, and asks Hammerspoon for the focus at the same time. The
+-- generation bump drops any sync already in flight, which still holds the old
+-- focus and would send the stripe back.
+local function focus_window(window_id)
+    local window = windows_by_id[window_id]
+    if window == nil then return end
+
+    sbar.exec(focus_click_script(window_id))
+    state_sync_generation = state_sync_generation + 1
+    focused_app_key, focused_display = window_app_key(window), window.display
+    local focused_item, last_item_name = reconcile_window_items()
+    stripe.place(focused_item, last_item_name, focused_display)
 end
 
 local function remove_window_item(window_id)
@@ -124,10 +135,9 @@ local function add_window_item(window)
         return
     end
 
-    sbar.add("item", window_item_name(window_id), {
+    local item = sbar.add("item", window_item_name(window_id), {
         display = bar_helper.get_display_id_for_sbar_item(window),
         drawing = false,
-        click_script = HS_BIN .. " -c 'hsFocusWindow(" .. window_id .. ")'",
         padding_left = 0,
         padding_right = 0,
         icon = {
@@ -148,10 +158,10 @@ local function add_window_item(window)
             color = window_icon_color(window),
             padding_left = 0,
             padding_right = settings.workspace.app_padding
-        },
-        background = window_focus_indicator(window)
+        }
     })
 
+    item:subscribe("mouse.clicked", function() focus_window(window_id) end)
     windows_by_id[window_id] = window
 end
 
@@ -179,11 +189,13 @@ local function sync_window_items(current_windows)
     end
     table.sort(current_window_ids, function(a, b) return tonumber(a) < tonumber(b) end)
 
+    local added_items = false
     for _, window_id in ipairs(current_window_ids) do
         local window = current_windows[window_id]
         local existing = windows_by_id[window_id]
         if existing == nil then
             add_window_item(window)
+            added_items = true
         else
             windows_by_id[window_id] = window
             if existing.display ~= window.display then
@@ -194,7 +206,12 @@ local function sync_window_items(current_windows)
         end
     end
 
-    reconcile_window_items()
+    -- New window items append to the strip, so the stripe goes back to its end.
+    if added_items then stripe.reattach() end
+
+    local focused_item, last_item_name = reconcile_window_items()
+    stripe.place(focused_item, last_item_name, focused_display)
+
     return current_windows
 end
 
@@ -206,10 +223,11 @@ local function sync_state()
         :next(function(current_windows)
             if generation ~= state_sync_generation then return current_windows end
 
-            focused_app_key = nil
+            focused_app_key, focused_display = nil, nil
             for _, window in pairs(current_windows) do
                 if window.focused then
                     focused_app_key = window_app_key(window)
+                    focused_display = window.display
                     break
                 end
             end

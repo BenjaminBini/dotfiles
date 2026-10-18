@@ -53,6 +53,8 @@ return {
         -- bar.border_width: it sits on the bar's top edge and covers the
         -- border there.
         focus_indicator_height = 4,
+        -- Frames the stripe takes to travel from the old app to the new one.
+        focus_indicator_slide_frames = 14,
         app_padding = 5,
         app_label_gap = 3,
         app_label_size = 11,

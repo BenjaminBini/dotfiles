@@ -83,7 +83,10 @@ widgets (WiFi, Battery, CPU, Volume) → Calendar/Menu
 ## Window Strip
 
 Each display shows a single space, so the strip lists the windows on that display — one entry per app, with an app's
-extra windows kept hidden. A hairline in the app's own icon color sits on the bar's top border to mark the focused app.
+extra windows kept hidden. A hairline in the app's own icon color sits on the bar's top border to mark the focused app. On a focus
+change the hairline slides from the old app to the new one, and blends between the two colors.
+`helpers/spaces/stripe.lua` owns that hairline. It is a separate item with no icon and no label, because
+SketchyBar animates every property that changes while an item's background moves.
 
 Hammerspoon owns the window state. On every window event it writes
 `~/.cache/sketchybar-windows.json` (`id`, `app`, `display`, `focused`) and fires
