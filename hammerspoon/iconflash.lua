@@ -11,7 +11,7 @@ local crt = require("crt")
 
 local M = {}
 
-local START, FINISH = 90, 180 -- icon square, points
+local START, FINISH = 90, 540 -- icon square, points
 local DURATION = 0.35
 local FPS = 60 -- fallback only: the native path runs no frame loop
 
@@ -21,6 +21,11 @@ if not loaded then
   hs.printf("iconflash: native module unavailable, using canvas fallback: %s", native)
   native = nil
 end
+
+-- The flash needs to know which screen the window is on, which the same module
+-- that focuses windows can answer from the WindowServer.
+local loadedWindowServer, windowserver = pcall(require, "windowfocus_native")
+if not loadedWindowServer then windowserver = nil end
 
 local canvas, timer
 local icons = {} -- bundleID -> hs.image (false = lookup failed)
@@ -79,12 +84,33 @@ function M.flash(bundleID, screen)
   canvasFlash(bundleID, frame)
 end
 
+-- The screen a window sits on, taken from the WindowServer's own record of where
+-- it is. hs.window:screen() asks the window's app, and this runs right after a
+-- focus, when that app is still busy enough to make the answer cost as much as
+-- the focus itself.
+local function screenForWindow(win)
+  if windowserver then
+    local x, y, w, h = windowserver.bounds(win:id())
+    if x then
+      local centerX, centerY = x + w / 2, y + h / 2
+      for _, candidate in ipairs(hs.screen.allScreens()) do
+        local frame = candidate:fullFrame()
+        if centerX >= frame.x and centerX < frame.x + frame.w
+            and centerY >= frame.y and centerY < frame.y + frame.h then
+          return candidate
+        end
+      end
+    end
+  end
+  return win:screen()
+end
+
 -- Flash for a window that just took focus: its app's icon, on its own screen.
 function M.flashWindow(win)
   local app = win and win:application()
   local bundleID = app and app:bundleID()
   if not bundleID then return end
-  M.flash(bundleID, win:screen())
+  M.flash(bundleID, screenForWindow(win))
 end
 
 return M

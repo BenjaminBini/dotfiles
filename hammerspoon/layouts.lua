@@ -18,47 +18,71 @@ end
 
 local layout = {}
 
--- Two columns, stacked evenly within each; the first column (with the main
--- window) takes the extra one when the count is odd.
-layout["2-cols"] = function(sf, n, gap)
-  if n == 1 then return { sf } end
+function M.isSplit(name)
+  return name == "2-cols" or name == "2-rows"
+end
+
+-- The two durable regions for split layouts. These exist even when empty, so
+-- callers can draw and target a drop zone without inventing a phantom window.
+function M.regions(name, sf)
+  local gap = M.gaps.inner
+  if name == "2-cols" then
+    local w = (sf.w - gap) / 2
+    return {
+      { x = sf.x, y = sf.y, w = w, h = sf.h },
+      { x = sf.x + w + gap, y = sf.y, w = w, h = sf.h },
+    }
+  end
+  if name == "2-rows" then
+    local h = (sf.h - gap) / 2
+    return {
+      { x = sf.x, y = sf.y, w = sf.w, h = h },
+      { x = sf.x, y = sf.y + h + gap, w = sf.w, h = h },
+    }
+  end
+end
+
+local function divided(region, count, axis, gap)
   local frames = {}
-  local firstCount = math.ceil(n / 2)
-  local colW = (sf.w - gap) / 2
-  for i = 1, n do
-    local inFirst = i <= firstCount
-    local rows = inFirst and firstCount or (n - firstCount)
-    local row = inFirst and (i - 1) or (i - firstCount - 1)
-    local cellH = (sf.h - (rows - 1) * gap) / rows
+  if count == 0 then return frames end
+  local extent = axis == "y" and region.h or region.w
+  local cell = (extent - (count - 1) * gap) / count
+  for i = 1, count do
     frames[i] = {
-      x = inFirst and sf.x or (sf.x + colW + gap),
-      y = sf.y + row * (cellH + gap),
-      w = colW,
-      h = cellH,
+      x = region.x + (axis == "x" and (i - 1) * (cell + gap) or 0),
+      y = region.y + (axis == "y" and (i - 1) * (cell + gap) or 0),
+      w = axis == "x" and cell or region.w,
+      h = axis == "y" and cell or region.h,
     }
   end
   return frames
 end
 
--- 2-cols turned 90°: two rows, side by side within each.
-layout["2-rows"] = function(sf, n, gap)
-  if n == 1 then return { sf } end
+-- Stable split-layout math. Windows are ordered region 1 then region 2;
+-- changing one count never changes any window's region.
+function M.splitFrames(name, sf, firstCount, secondCount)
+  local regions = assert(M.regions(name, sf), "not a split layout: " .. tostring(name))
+  local axis = name == "2-cols" and "y" or "x"
   local frames = {}
-  local firstCount = math.ceil(n / 2)
-  local rowH = (sf.h - gap) / 2
-  for i = 1, n do
-    local inFirst = i <= firstCount
-    local cols = inFirst and firstCount or (n - firstCount)
-    local col = inFirst and (i - 1) or (i - firstCount - 1)
-    local cellW = (sf.w - (cols - 1) * gap) / cols
-    frames[i] = {
-      x = sf.x + col * (cellW + gap),
-      y = inFirst and sf.y or (sf.y + rowH + gap),
-      w = cellW,
-      h = rowH,
-    }
+  for _, frame in ipairs(divided(regions[1], firstCount, axis, M.gaps.inner)) do
+    frames[#frames + 1] = frame
+  end
+  for _, frame in ipairs(divided(regions[2], secondCount, axis, M.gaps.inner)) do
+    frames[#frames + 1] = frame
   end
   return frames
+end
+
+-- Layout activation balances once. The window manager calls splitFrames()
+-- directly afterward with its persisted boundary.
+layout["2-cols"] = function(sf, n)
+  local firstCount = math.ceil(n / 2)
+  return M.splitFrames("2-cols", sf, firstCount, n - firstCount)
+end
+
+layout["2-rows"] = function(sf, n)
+  local firstCount = math.ceil(n / 2)
+  return M.splitFrames("2-rows", sf, firstCount, n - firstCount)
 end
 
 -- Even grid, row-major from top-left: cols = ceil(sqrt(n)).

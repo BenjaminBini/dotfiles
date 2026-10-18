@@ -207,11 +207,15 @@ function M.becomeMain(win, reason)
   return win:becomeMain()
 end
 
-function M.setFrame(win, frame, duration, reason, before)
+function M.logSetFrame(win, frame, duration, reason, before)
   before = before or value(function() return win:frame() end, frame)
   M.log("set-frame", win, reason, string.format(
     "from=%s to=%s duration=%.2f",
     frameDetails(before), frameDetails(frame), duration or 0))
+end
+
+function M.setFrame(win, frame, duration, reason, before)
+  M.logSetFrame(win, frame, duration, reason, before)
   return win:setFrame(frame, duration)
 end
 

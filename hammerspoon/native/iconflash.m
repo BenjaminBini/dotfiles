@@ -1,5 +1,6 @@
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
+#import <dlfcn.h>
 
 #import <lua.h>
 #import <lauxlib.h>
@@ -19,6 +20,25 @@ static NSPanel *panel;
 static CALayer *iconLayer;
 static NSMutableDictionary<NSString *, NSImage *> *iconCache;
 static uint64_t generation; // orphans the completion block of a superseded flash
+static void *moduleHandle;
+
+// Core Animation completion blocks can outlive hs.reload(), which closes
+// native Lua bundles. Keep this image mapped so those callbacks remain valid.
+static void pinModule(lua_State *L) {
+    if (moduleHandle) return;
+
+    Dl_info info;
+    if (!dladdr((const void *)pinModule, &info) || !info.dli_fname) {
+        luaL_error(L, "cannot resolve iconflash native module path");
+        return;
+    }
+
+    moduleHandle = dlopen(info.dli_fname, RTLD_LAZY | RTLD_LOCAL | RTLD_NODELETE);
+    if (!moduleHandle) {
+        const char *error = dlerror();
+        luaL_error(L, "cannot pin iconflash native module: %s", error ?: "unknown error");
+    }
+}
 
 static NSImage *iconForBundle(NSString *bundleID) {
     if (!iconCache) iconCache = [[NSMutableDictionary alloc] init];
@@ -119,7 +139,7 @@ static int flash(lua_State *L) {
         iconLayer.contentsScale = screen ? screen.backingScaleFactor : 2.0;
         iconLayer.bounds = CGRectMake(0, 0, size, size);
         iconLayer.position = CGPointMake(size / 2, size / 2);
-        iconLayer.contents = (id)image;
+        iconLayer.contents = (__bridge id)image;
         iconLayer.transform = CATransform3DIdentity;
         iconLayer.opacity = 0;
         [CATransaction commit];
@@ -163,6 +183,7 @@ static const luaL_Reg moduleFunctions[] = {
 };
 
 int luaopen_iconflash_native(lua_State *L) {
+    pinModule(L);
     luaL_newlib(L, moduleFunctions);
     return 1;
 }

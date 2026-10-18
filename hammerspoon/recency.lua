@@ -48,17 +48,26 @@ function M.sort(wins)
 end
 
 -- Cached visible-window list from the windowfilter — much cheaper than
--- hs.window.visibleWindows()'s full accessibility sweep.
+-- hs.window.visibleWindows()'s full accessibility sweep. The filter misses
+-- some destroy notifications and keeps the dead windows; a dead window
+-- answers no accessibility role, so the role check drops it.
 function M.visibleWindows()
   if not wf then return hs.window.visibleWindows() end
-  return wf:getWindows()
+  local live = {}
+  for _, w in ipairs(wf:getWindows()) do
+    if (w:role() or "") ~= "" then live[#live + 1] = w end
+  end
+  return live
 end
 
 function M.start()
-  local stacked = hs.window.orderedWindows() -- front-to-back z-order
-  for i = #stacked, 1, -1 do bump(stacked[i]:id()) end
-
   wf = hs.window.filter.default
+  -- Window filters are focus-recency sorted (most recent first) by default.
+  -- Seed our independent, freezable order from that history rather than from
+  -- visual stacking, which changes for reasons unrelated to keyboard focus.
+  local focused = wf:getWindows()
+  for i = #focused, 1, -1 do bump(focused[i]:id()) end
+
   wf:subscribe(hs.window.filter.windowFocused, function(win)
     if win and not frozen then bump(win:id()) end
   end)

@@ -1,24 +1,13 @@
+local test = dofile((debug.getinfo(1, "S").source:match("^@(.*/)") or "./")
+  .. "support/harness.lua")
 local callbacks, timers = {}, {}
 
-package.preload.layouts = function() return {} end
-package.preload.floating = function()
-  return { isFloating = function() return false end }
-end
-package.preload.cycle = function()
-  return { isActive = function() return false end }
-end
-package.preload.recency = function() return {} end
-package.preload.toast = function() return {} end
-package.preload.windowfocus = function() return {} end
-package.preload.windowops = function() return {} end
+test.stubModules({ layouts = {} })
 
-hs = {
-  settings = { get = function() return {} end },
+hs = test.hs({
   timer = {
-    secondsSinceEpoch = function() return 0 end,
     doAfter = function(_, fn) timers[#timers + 1] = fn end,
   },
-  screen = { allScreens = function() return {} end },
   window = {
     filter = { new = function()
       return {
@@ -36,13 +25,9 @@ hs = {
       return { start = function() end }
     end,
   },
-  execute = function() return "" end,
-  json = { decode = function() return nil end },
-}
+})
 
-local source = debug.getinfo(1, "S").source
-local testDir = source:match("^@(.*/)") or "./"
-local wm = dofile(testDir .. "../wm.lua")
+local wm = test.load("wm.lua")
 wm.start()
 
 local screenCalls = 0

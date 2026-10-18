@@ -11,22 +11,20 @@ local SKETCHYBAR = "/opt/homebrew/bin/sketchybar"
 local COALESCE = 0.2  -- window events arrive in bursts; publish once per burst
 local SETTLE = 0.6    -- accessibility reports a new space's windows a beat late
 
-local publishTimer, settleTimer, spacesWatcher, screenWatcher
+local publishTimer, settleTimer, spacesWatcher, screenWatcher, windowFilter
 local lastPayload
 
 -- Only what the strip can draw: standard windows of visible apps on the
 -- current space. Sorted by id so items append in a stable order.
 --
--- Every field here costs accessibility calls across all windows, so the walk
--- carries only what the strip reads. visibleWindows() is already "not
--- minimized, and the app is not hidden", which leaves standard-and-on-a-screen
--- as the whole filter.
+-- The window filter maintains this set incrementally. Do not replace it with
+-- visibleWindows(), whose synchronous cross-app sweep blocks every hotkey.
 local function records()
   local focused = hs.window.focusedWindow()
   local focusedId = focused and focused:id()
 
   local wins = {}
-  for _, win in ipairs(hs.window.visibleWindows()) do
+  for _, win in ipairs(windowFilter:getWindows()) do
     local app = win:application()
     local screen = win:screen()
     if win:isStandard() and screen and app then
@@ -88,8 +86,8 @@ function M.refresh()
 end
 
 function M.start()
-  local wf = hs.window.filter.default
-  wf:subscribe({
+  windowFilter = hs.window.filter.default
+  windowFilter:subscribe({
     hs.window.filter.windowCreated,
     hs.window.filter.windowDestroyed,
     hs.window.filter.windowFocused,

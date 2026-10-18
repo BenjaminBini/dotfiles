@@ -1,3 +1,5 @@
+local test = dofile((debug.getinfo(1, "S").source:match("^@(.*/)") or "./")
+  .. "support/harness.lua")
 local captured = {}
 
 local screen = {
@@ -25,29 +27,20 @@ end
 local managed = window(1, false)
 local floating = window(2, true)
 
-package.preload.layouts = function() return {} end
-package.preload.floating = function()
-  return { isFloating = function(win) return win.floating end }
-end
-package.preload.cycle = function()
-  return {
+test.stubModules({
+  layouts = {},
+  floating = { isFloating = function(win) return win.floating end },
+  cycle = {
     isActive = function() return false end,
     press = function(opts) captured[opts.key] = opts.list() end,
-  }
-end
-package.preload.recency = function()
-  return {
+  },
+  recency = {
     visibleWindows = function() return { managed, floating } end,
     sort = function(wins) return wins end,
-  }
-end
-package.preload.toast = function() return {} end
-package.preload.windowfocus = function() return {} end
-package.preload.windowops = function() return {} end
+  },
+})
 
-hs = {
-  settings = { get = function() return {} end },
-  timer = { secondsSinceEpoch = function() return 0 end },
+hs = test.hs({
   screen = {
     allScreens = function() return { screen } end,
     getCurrentScreen = function() return screen end,
@@ -57,11 +50,9 @@ hs = {
     visibleWindows = function() return { managed, floating } end,
     focusedWindow = function() return managed end,
   },
-}
+})
 
-local source = debug.getinfo(1, "S").source
-local testDir = source:match("^@(.*/)") or "./"
-local wm = dofile(testDir .. "../wm.lua")
+local wm = test.load("wm.lua")
 
 wm.cycleFocus(1, {})
 assert(#captured.monitor == 2, "monitor list should include standard floating windows")

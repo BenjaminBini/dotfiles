@@ -4,6 +4,13 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 headers=/Applications/Hammerspoon.app/Contents/Frameworks/LuaSkin.framework/Headers
 architecture=$(uname -m)
+output="$script_dir/iconflash_native.so"
+temporary=$(mktemp "$script_dir/.iconflash_native.XXXXXX")
+
+cleanup() {
+  [ -z "${temporary:-}" ] || rm -f "$temporary"
+}
+trap cleanup EXIT HUP INT TERM
 
 xcrun clang \
   -arch "$architecture" \
@@ -11,10 +18,15 @@ xcrun clang \
   -Wall \
   -Wextra \
   -Werror \
+  -fobjc-arc \
   -bundle \
   -undefined dynamic_lookup \
   -I"$headers" \
   -framework Cocoa \
   -framework QuartzCore \
-  -o "$script_dir/iconflash_native.so" \
+  -o "$temporary" \
   "$script_dir/iconflash.m"
+
+# Replace the path without modifying an image already mapped by Hammerspoon.
+mv -f "$temporary" "$output"
+temporary=

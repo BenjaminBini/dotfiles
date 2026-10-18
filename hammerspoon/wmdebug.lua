@@ -9,11 +9,14 @@ local wm = require("wm")
 
 local M = {}
 
-local OVERLAPPING = { stacked = true, maxed = true }
-local ROW = "%-3s %-20s %-8s %-4s %-24s %-22s %s"
+local ROW = "%-20s %-8s %-24s %-22s %s"
 local APP_W, STATE_W, TITLE_W = 20, 24, 26
 
-local function row(kind, text) return { kind = kind, text = text } end
+local function row(kind, text, flags)
+  flags = flags or {}
+  flags.kind, flags.text = kind, text
+  return flags
+end
 
 local function frameText(f)
   if not f then return "" end
@@ -26,80 +29,73 @@ local function offSlot(cur, want)
       or math.abs(cur.w - want.w) > 1 or math.abs(cur.h - want.h) > 1
 end
 
-local function zPositions()
-  local pos = {}
-  for i, win in ipairs(hs.window.orderedWindows()) do pos[win:id()] = i end
-  return pos
-end
-
 local function appName(win)
   local app = win:application()
   return app and app:name() or "?"
-end
-
--- Slot order is the intended z-order under stacked/maxed, so a slot sitting
--- in front of an earlier slot is one the engine keeps trying to re-raise.
--- Returns a state word plus the slots that break the ascent.
-local function zOrderState(slots, zpos)
-  local breaks, last, partial = {}, 0, false
-  for slot, win in ipairs(slots) do
-    local z = zpos[win:id()]
-    if not z then
-      partial = true
-    else
-      if z < last then breaks[slot] = true end
-      last = math.max(last, z)
-    end
-  end
-  if next(breaks) then return "MISMATCH", breaks end
-  return partial and "partial" or "ok", breaks
 end
 
 local function tokens(parts)
   return table.concat(parts, " ")
 end
 
-local function slotRow(win, slot, wantFrame, ctx)
-  local state = {}
-  if win:id() == ctx.focusedId then state[#state + 1] = "focused" end
-  if slot == 1 and ctx.layout then state[#state + 1] = "main" end
-  if ctx.manual[win:id()] == false then state[#state + 1] = "tile:manual" end
-  if offSlot(win:frame(), wantFrame) then state[#state + 1] = "off-slot" end
-  if ctx.zBreaks[slot] then state[#state + 1] = "z-fight" end
-
-  return row("slot", string.format(ROW,
-    slot,
-    windowops.truncate(appName(win), APP_W),
-    win:id(),
-    ctx.zpos[win:id()] or "-",
-    windowops.truncate(tokens(state), STATE_W),
-    frameText(win:frame()),
-    windowops.truncate(win:title() or "", TITLE_W)))
+local function countLabel(count)
+  return string.format("%d %s", count, count == 1 and "window" or "windows")
 end
 
--- Rows with no slot. A window that has no floating reason either lands here
--- because the focus list is built from the window filter's cache while slots
--- come from a live accessibility sweep — it is reachable but untiled.
+local function groupRow(label, count)
+  return row("group", string.format("  %s  |  %s", label, countLabel(count)))
+end
+
+local function windowRow(win, index, wantFrame, ctx)
+  local state = {}
+  local focused = win:id() == ctx.focusedId
+  local frameMismatch = offSlot(win:frame(), wantFrame)
+  if focused then state[#state + 1] = "FOCUS" end
+  if index == 1 and ctx.layout then state[#state + 1] = "MAIN" end
+  if ctx.manual[win:id()] == false then state[#state + 1] = "tile:manual" end
+  if frameMismatch then state[#state + 1] = "FRAME!" end
+
+  return row("window", string.format(ROW,
+    windowops.truncate(appName(win), APP_W),
+    win:id(),
+    windowops.truncate(tokens(state), STATE_W),
+    frameText(win:frame()),
+    windowops.truncate(win:title() or "", TITLE_W)), {
+      focused = focused,
+      warning = frameMismatch,
+    })
+end
+
+-- Rows outside a slot. A window that has no floating reason either lands here
+-- because the focus list is built from the window filter's cache while the
+-- managed order comes from a live accessibility sweep — it is reachable but
+-- untiled.
 local function floatRow(win, ctx)
   local reason = floating.reason(win, ctx.manual)
   local state = { reason and ("float:" .. reason) or "unmanaged" }
-  if win:id() == ctx.focusedId then table.insert(state, 1, "focused") end
+  local focused = win:id() == ctx.focusedId
+  if focused then table.insert(state, 1, "FOCUS") end
 
   return row("float", string.format(ROW,
-    "~",
     windowops.truncate(appName(win), APP_W),
     win:id(),
-    ctx.zpos[win:id()] or "-",
     windowops.truncate(tokens(state), STATE_W),
     frameText(win:frame()),
-    windowops.truncate(win:title() or "", TITLE_W)))
+    windowops.truncate(win:title() or "", TITLE_W)), { focused = focused })
 end
 
 local function monitorRows(entry, index, ctx)
   local screen, slots = entry.screen, entry.slots
-  local wantFrames = entry.layout
-      and layouts.frames(entry.layout, layouts.usableFrame(screen), math.max(#slots, 1))
-      or {}
+  local wantFrames = {}
+  if entry.layout and #slots > 0 then
+    if layouts.isSplit(entry.layout) then
+      local split = math.max(0, math.min(entry.split or 0, #slots))
+      wantFrames = layouts.splitFrames(
+        entry.layout, layouts.usableFrame(screen), split, #slots - split)
+    else
+      wantFrames = layouts.frames(entry.layout, layouts.usableFrame(screen), #slots)
+    end
+  end
 
   local seen = {}
   for _, win in ipairs(slots) do seen[win:id()] = true end
@@ -108,33 +104,40 @@ local function monitorRows(entry, index, ctx)
     if not seen[win:id()] then floaters[#floaters + 1] = win end
   end
 
-  local header = string.format("MONITOR %d  %s  %s  layout=%s  slots=%d  float=%d",
+  local header = string.format("MONITOR %d  %s · %s    %s  |  %d tiled  %d floating",
     index, windowops.screenLabel(screen), screen:name(),
-    entry.layout or "none", #slots, #floaters)
-
-  local zBreaks = {}
-  if entry.layout and OVERLAPPING[entry.layout] then
-    local state, breaks = zOrderState(slots, ctx.zpos)
-    zBreaks = breaks
-    header = header .. "  z-order=" .. state
-  end
-
+    (entry.layout or "none"):upper(), #slots, #floaters)
   local rows = { row("monitor", header) }
   local screenCtx = {
     layout = entry.layout,
     manual = ctx.manual,
-    zpos = ctx.zpos,
     focusedId = ctx.focusedId,
-    zBreaks = zBreaks,
   }
-  for slot, win in ipairs(slots) do
-    rows[#rows + 1] = slotRow(win, slot, wantFrames[slot], screenCtx)
+  if layouts.isSplit(entry.layout) then
+    local split = math.max(0, math.min(entry.split or 0, #slots))
+    rows[#rows + 1] = groupRow("SLOT 1", split)
+    for index = 1, split do
+      rows[#rows + 1] = windowRow(slots[index], index, wantFrames[index], screenCtx)
+    end
+    rows[#rows + 1] = groupRow("SLOT 2", #slots - split)
+    for index = split + 1, #slots do
+      rows[#rows + 1] = windowRow(slots[index], index, wantFrames[index], screenCtx)
+    end
+  else
+    rows[#rows + 1] = groupRow("WINDOWS", #slots)
+    for index, win in ipairs(slots) do
+      rows[#rows + 1] = windowRow(win, index, wantFrames[index], screenCtx)
+    end
   end
-  for _, win in ipairs(floaters) do
-    rows[#rows + 1] = floatRow(win, screenCtx)
+  if #floaters > 0 then
+    rows[#rows + 1] = row("group", string.format("  FLOATING  |  no slot  |  %s",
+      countLabel(#floaters)))
+    for _, win in ipairs(floaters) do
+      rows[#rows + 1] = floatRow(win, screenCtx)
+    end
   end
   if #slots + #floaters == 0 then
-    rows[#rows + 1] = row("float", string.format(ROW, "", "(no windows)", "", "", "", "", ""))
+    rows[#rows + 1] = row("float", string.format(ROW, "(no windows)", "", "", "", ""))
   end
   return rows
 end
@@ -145,15 +148,14 @@ function M.rows()
   local focused = hs.window.focusedWindow()
   local ctx = {
     manual = state.manual,
-    zpos = zPositions(),
     focusedId = focused and focused:id(),
   }
 
   local rows = {
-    row("title", string.format("WM DEBUG   suppressed=%s   focus=%s",
-      state.suppressed and "yes" or "no",
-      focused and (appName(focused) .. " #" .. focused:id()) or "none")),
-    row("columns", string.format(ROW, "#", "APP", "ID", "Z", "STATE", "FRAME", "TITLE")),
+    row("title", string.format("WM DEBUG  ·  FOCUS %s  ·  ENFORCEMENT %s",
+      focused and (appName(focused) .. " #" .. focused:id()) or "none",
+      state.suppressed and "PAUSED" or "READY"), { warning = state.suppressed }),
+    row("columns", string.format(ROW, "APP", "ID", "STATE", "FRAME", "TITLE")),
   }
   for index, entry in ipairs(state.screens) do
     rows[#rows + 1] = row("gap", "")

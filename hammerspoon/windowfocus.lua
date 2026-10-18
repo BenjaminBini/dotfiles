@@ -16,13 +16,16 @@ end
 --
 -- opts: flash (default false) announces the target with its app icon. Only the
 -- app shortcuts ask for it — they jump somewhere named by a letter rather than
--- by what is on screen, so the icon says where you landed.
+-- by what is on screen, so the icon says where you landed. reason identifies
+-- the user action in the operation log.
 --
--- The flash draws after the focus, never before: focusing across apps and
--- displays blocks the Lua main thread for ~250ms, and a canvas animation
--- started ahead of it loses those frames — it appears already half-played and
--- stutters through what is left of its run.
+-- The flash draws after the focus: it announces a jump that has already landed.
 function M.focus(win, opts)
+  local reason = opts and opts.reason or "window-focus"
+
+  -- A minimized window cannot take focus; restore it first.
+  if win:isMinimized() then win:unminimize() end
+
   local function announce()
     if opts and opts.flash then iconflash.flashWindow(win) end
   end
@@ -30,10 +33,20 @@ function M.focus(win, opts)
   if native then
     local app = win:application()
     if app then
-      windowops.log("focus", win, "windowserver", "method=windowserver")
+      windowops.log("focus", win, reason, "method=windowserver")
       local ok, err = native.focus(app:pid(), win:id())
       if ok then
-        windowops.raise(win, "complete-windowserver-focus")
+        -- The raise is what brings the window in front of its siblings: the
+        -- WindowServer sequence above gives it focus, which is not the same
+        -- thing. The native raise hands it to a serial thread and returns, so
+        -- an app still servicing its own activation cannot stall this one.
+        local raised, raiseError = native.raise(app:pid(), win:id())
+        if raised then
+          windowops.log("raise", win, "complete-" .. reason, "method=async")
+        else
+          hs.printf("windowfocus: native raise failed, using public API fallback: %s", raiseError)
+          windowops.raise(win, "complete-" .. reason)
+        end
         announce()
         return true
       end
@@ -43,8 +56,8 @@ function M.focus(win, opts)
 
   -- Public Hammerspoon focus activates the app's remembered window first;
   -- becomeMain() corrects the target but may produce a visible intermediate.
-  windowops.focus(win, "windowserver-fallback")
-  windowops.becomeMain(win, "correct-windowserver-fallback-target")
+  windowops.focus(win, reason .. "-fallback")
+  windowops.becomeMain(win, "correct-" .. reason .. "-target")
   announce()
   return false
 end
