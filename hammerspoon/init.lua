@@ -52,6 +52,7 @@ local appKeys = {
   G = "com.DanPristupov.Fork",
   P = "com.electron.wispr-flow",
   D = "com.microsoft.edgemac",
+  Z = "com.apple.systempreferences",
 }
 
 -- These are slow to launch, so their shortcut must be held for the launch to
@@ -139,7 +140,7 @@ bind(hypershift, "D", debugpanel.toggle)
 local cheatsheet = require("cheatsheet")
 local sections = {
   { title = "Focus", items = {
-    { "hyper A/F/S/M/O/T/V/C/X/Q/W/E/G/P/D", "focus app / cycle its windows" },
+    { "hyper A/F/S/M/O/T/V/C/X/Q/W/E/G/P/D/Z", "focus app / cycle its windows" },
     { "hyper 1/2/3", "focus monitor" },
     { "hyper J/K", "next / prev window on monitor" },
     { "hyper tab", "cycle all windows" },
