@@ -601,6 +601,37 @@ local neighbourLookup = {
   south = "windowsToSouth",
 }
 
+-- The split region each direction points at.
+local regionToward = {
+  ["2-cols"] = { west = 1, east = 2 },
+  ["2-rows"] = { north = 1, south = 2 },
+}
+
+-- With no neighbour to swap with, a split layout's other region is empty: the
+-- window crosses the boundary into it, landing next to the boundary.
+local function crossRegion(screen, win, dir)
+  local screenID = uuid(screen)
+  local target = (regionToward[layoutOf[screenID]] or {})[dir]
+  if not target then return end
+  local list, split = order[screenID], splitOf[screenID] or 0
+  local i
+  for k, id in ipairs(list) do
+    if id == win:id() then i = k end
+  end
+  if not i or (i <= split and 1 or 2) == target then return end
+
+  table.remove(list, i)
+  if target == 1 then
+    table.insert(list, split + 1, win:id())
+    splitOf[screenID] = split + 1
+  else
+    table.insert(list, split, win:id())
+    splitOf[screenID] = split - 1
+  end
+  saveOrder()
+  apply(screen, { reorderOverlapping = true })
+end
+
 function M.moveDir(dir)
   local lookup = neighbourLookup[dir]
   if not lookup then return end
@@ -617,7 +648,7 @@ function M.moveDir(dir)
   -- over is not treated as being to the left.
   local found = win[lookup](win, candidates, false, true)
   local target = found and found[1]
-  if not target then return end
+  if not target then return crossRegion(screen, win, dir) end
 
   local list = order[uuid(screen)]
   local i, j

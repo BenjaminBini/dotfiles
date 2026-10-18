@@ -13,7 +13,7 @@ An optional property of a monitor: `2-cols`, `2-rows`, `grid`, `stacked`, `maxed
 _Avoid_: mode, arrangement
 
 **Region**:
-One of the areas a layout divides a monitor into. In `2-cols` and `2-rows`, the two regions are durable: activating the layout balances their membership once, then adding or removing a window resizes only the windows in the affected region. Existing windows never cross the boundary implicitly; only the window explicitly dropped across it changes region.
+One of the areas a layout divides a monitor into. In `2-cols` and `2-rows`, the two regions are durable: activating the layout balances their membership once, then adding or removing a window resizes only the windows in the affected region. Existing windows never cross the boundary implicitly; only the window explicitly dropped across it, or moved with Hyper+Shift+arrow toward an empty region, changes region. A keyboard move lands next to the boundary.
 
 **Drop zone**:
 An empty region in `2-cols` or `2-rows`, shown as a click-through frosted surface. It uses an AppKit `NSVisualEffectView` when the native module is available and a translucent canvas otherwise. The surface only materializes the existing region-aware drop target; it does not change drag or focus behavior. Rebuild it with `native/build-dropzones.sh` after changing machines, architectures, or Hammerspoon's Lua version.

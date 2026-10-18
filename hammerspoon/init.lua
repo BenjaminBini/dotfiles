@@ -148,7 +148,7 @@ local sections = {
   { title = "Move", items = {
     { "h⇧ 1/2/3", "send window to monitor" },
     { "h⇧ J/K", "next / prev window of current app (minimized included)" },
-    { "h⇧ ←/→/↑/↓", "swap window with its neighbour in that direction" },
+    { "h⇧ ←/→/↑/↓", "swap with neighbour, or move into empty split region" },
     { "h⇧ F", "toggle floating" },
   } },
   { title = "Monitor layout", items = {
