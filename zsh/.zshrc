@@ -45,6 +45,8 @@ antigen apply
 
 # Swiftly completion will be loaded from fpath
 
+# NPM token for github
+export NPM_TOKEN=$(gh auth token)
  
 eval "$(starship init zsh)"
 

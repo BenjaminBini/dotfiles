@@ -41,3 +41,5 @@ export SWIFTLY_BIN_DIR="$XDG_BIN_HOME/bin"
 
 export OPENCLAW_GATEWAY_TOKEN=aa0ade0f20acd6f9fb28b1794f7df2c1f50840e6b891d0ec
 
+
+export CLAUDE_CONFIG_DIR="$HOME/.claude"

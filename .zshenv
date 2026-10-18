@@ -43,7 +43,6 @@ export LESSHISTFILE="$XDG_STATE_HOME/lesshst"
 export PYTHON_HISTORY="$XDG_STATE_HOME/python_history"
 export SHELL_SESSIONS_DISABLE=1
 
-export CLAUDE_CONFIG_DIR="$XDG_CONFIG_HOME/.claude"
 
 export EDITOR="code"
 export VISUAL="code"
@@ -53,3 +52,6 @@ export SAVEHIST=10000                   # Maximum events in history file
 
 export SWIFTLY_HOME_DIR="$XDG_CONFIG_HOME/swiftly"
 export SWIFTLY_BIN_DIR="$XDG_BIN_HOME/bin"
+export PATH="$CODEX_HOME/bin:$PATH"
+
+export CLAUDE_CONFIG_DIR="$HOME/.claude"
