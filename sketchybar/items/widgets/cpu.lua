@@ -9,7 +9,9 @@ sbar.exec("killall cpu_load >/dev/null; ~/.config/sketchybar/helpers/event_provi
 local cpu = sbar.add("graph", "widgets.cpu", 42, {
     position = "right",
     graph = {
-        color = colors.blue
+        color = colors.with_alpha(colors.status.muted, 0.7),
+        fill_color = colors.with_alpha(colors.status.muted, 0.18),
+        line_width = 1.0
     },
     background = {
         height = 22,
@@ -22,7 +24,8 @@ local cpu = sbar.add("graph", "widgets.cpu", 42, {
         drawing = true
     },
     icon = {
-        string = icons.cpu
+        string = icons.cpu,
+        color = colors.status.muted
     },
     label = {
         string = "??%",
@@ -46,22 +49,22 @@ cpu:subscribe("cpu_update", function(env)
         cpu:push({ load / 100. })
     end
 
-    local color = colors.blue
-    if load and load > 30 then
-        if load < 60 then
-            color = colors.yellow
-        elseif load < 80 then
-            color = colors.orange
-        else
-            color = colors.red
-        end
+    local color = colors.status.muted
+    if load and load >= 85 then
+        color = colors.status.alert
+    elseif load and load >= 60 then
+        color = colors.status.warn
     end
 
     cpu:set({
         graph = {
-            color = color
+            color = colors.with_alpha(color, 0.7),
+            fill_color = colors.with_alpha(color, 0.18)
         },
-        label = (env.total_load or "??") .. "%"
+        label = {
+            string = (env.total_load or "??") .. "%",
+            color = color == colors.status.muted and colors.status.text or color
+        }
     })
 end)
 

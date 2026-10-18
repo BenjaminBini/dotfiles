@@ -5,6 +5,7 @@
 --    floats, fed by wm_float_change with FLOAT=float|tile|none
 
 local sbar = require("sketchybar")
+local colors = require("colors")
 
 local HS_BIN = "/opt/homebrew/bin/hs"
 local MAX_DISPLAYS = 4
@@ -18,7 +19,7 @@ local ICONS = {
   ["maxed"] = "▣",
 }
 
-local GREY, ORANGE, WHITE = 0xff8a8f98, 0xffe5a55c, 0xffe6e6e6
+local GREY, ORANGE, WHITE = colors.status.idle, colors.status.warn, colors.status.text
 
 local NERD_FONT = "FiraCode Nerd Font Mono"
 local FLOAT_ICON = "\u{f24d}" -- nf-fa-clone: two offset squares

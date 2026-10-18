@@ -46,11 +46,13 @@ battery:subscribe({"routine", "power_source_change", "system_woke"}, function()
             label = charge .. "%"
         end
 
-        local color = colors.green
+        local color = colors.status.muted
+        local label_color = colors.status.text
         local charging, _, _ = batt_info:find("AC Power")
 
         if charging then
             icon = icons.battery.charging
+            color = colors.status.text
         else
             if found and charge > 80 then
                 icon = icons.battery._100
@@ -60,10 +62,10 @@ battery:subscribe({"routine", "power_source_change", "system_woke"}, function()
                 icon = icons.battery._50
             elseif found and charge > 20 then
                 icon = icons.battery._25
-                color = colors.orange
+                color, label_color = colors.status.warn, colors.status.warn
             else
                 icon = icons.battery._0
-                color = colors.red
+                color, label_color = colors.status.alert, colors.status.alert
             end
         end
 
@@ -78,7 +80,8 @@ battery:subscribe({"routine", "power_source_change", "system_woke"}, function()
                 color = color
             },
             label = {
-                string = lead .. label
+                string = lead .. label,
+                color = label_color
             }
         })
     end)

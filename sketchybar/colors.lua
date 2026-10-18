@@ -86,7 +86,20 @@ local crt = {
     screen = to0xAARRGGBB("#050905"),
     phosphor = to0xAARRGGBB("#7AFF5C"),
     dim = to0xAARRGGBB("#52AD42"),
-    faint = to0xAARRGGBB("#3F7A33")
+    faint = to0xAARRGGBB("#3F7A33"),
+    -- Status colors stay in the phosphor family: amber and red CRT tubes.
+    amber = to0xAARRGGBB("#FFB547"),
+    red = to0xAARRGGBB("#FF5A4F")
+}
+
+-- Roles the widgets draw with: values in bright phosphor, icons and graphs
+-- dimmer, idle state faint, and only warnings leave the green.
+local status = {
+    text = crt.phosphor,
+    muted = crt.dim,
+    idle = crt.faint,
+    warn = crt.amber,
+    alert = crt.red
 }
 
 return {
@@ -95,8 +108,8 @@ return {
         border = 0x00000000
     },
     popup = {
-        bg = 0xc02c2e34,
-        border = 0xff7f8490
+        bg = with_alpha(crt.screen, 0.94),
+        border = with_alpha(crt.dim, 0.72)
     },
     bg1 = 0xff363944,
     bg2 = 0xff414550,
@@ -178,15 +191,12 @@ return {
         ["Zed"] = to0xAARRGGBB("#E8E8E8")
     },
     crt = crt,
+    status = status,
     contrast_ratio = contrast_ratio,
     ensure_minimum_contrast = ensure_minimum_contrast,
     with_alpha = with_alpha,
     white = crt.phosphor,
     dark = to0xAARRGGBB("#222222"),
-    blue = to0xAARRGGBB("#1982c4"),
-    yellow = to0xAARRGGBB("#CAA133"),
-    orange = to0xAARRGGBB("#fa7c2e"),
-    red = to0xAARRGGBB("#F64046"),
     grey = crt.faint,
     transparent = 0x00FFFFFF,
     black = crt.screen

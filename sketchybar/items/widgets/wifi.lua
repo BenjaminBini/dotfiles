@@ -39,12 +39,21 @@ local function graph_value(rate, peak, smoothed)
     return smoothed + graph_smoothing * (value - smoothed), peak
 end
 
-local function network_graph(name, icon, color)
+-- The graph sits behind its rate label, so it stays dim: a faint fill with
+-- a thin line on top.
+local function graph_colors(color)
+    return {
+        color = colors.with_alpha(color, 0.55),
+        fill_color = colors.with_alpha(color, 0.14)
+    }
+end
+
+local function network_graph(name, icon)
+    local graph = graph_colors(colors.status.idle)
+    graph.line_width = 1.0
     return sbar.add("graph", name, graph_width, {
         position = "right",
-        graph = {
-            color = color
-        },
+        graph = graph,
         background = {
             height = 22,
             color = { alpha = 0 },
@@ -61,7 +70,7 @@ local function network_graph(name, icon, color)
         },
         label = {
             string = "0 B/s",
-            color = colors.white,
+            color = colors.status.muted,
             font = {
                 family = settings.font.numbers,
                 style = settings.font.style_map["Bold"],
@@ -76,8 +85,8 @@ local function network_graph(name, icon, color)
     })
 end
 
-local wifi_up = network_graph("widgets.wifi1", icons.wifi.upload, colors.red)
-local wifi_down = network_graph("widgets.wifi2", icons.wifi.download, colors.blue)
+local wifi_up = network_graph("widgets.wifi1", icons.wifi.upload)
+local wifi_down = network_graph("widgets.wifi2", icons.wifi.download)
 
 local wifi = sbar.add("item", "widgets.wifi.padding", {
     position = "right",
@@ -194,30 +203,22 @@ wifi_up:subscribe("network_update", function(env)
     wifi_up:push({ upload_smoothed })
     wifi_down:push({ download_smoothed })
 
-    local up_color = upload < 1 and colors.grey or colors.red
-    local down_color = download < 1 and colors.grey or colors.blue
+    local up_color = upload < 1 and colors.status.idle or colors.status.muted
+    local down_color = download < 1 and colors.status.idle or colors.status.muted
     wifi_up:set({
-        graph = {
-            color = up_color
-        },
-        icon = {
-            color = up_color
-        },
+        graph = graph_colors(up_color),
+        icon = { color = up_color },
         label = {
             string = format_rate(upload),
-            color = colors.white
+            color = upload < 1 and colors.status.muted or colors.status.text
         }
     })
     wifi_down:set({
-        graph = {
-            color = down_color
-        },
-        icon = {
-            color = down_color
-        },
+        graph = graph_colors(down_color),
+        icon = { color = down_color },
         label = {
             string = format_rate(download),
-            color = colors.white
+            color = download < 1 and colors.status.muted or colors.status.text
         }
     })
 end)
@@ -228,7 +229,7 @@ wifi:subscribe({ "wifi_change", "system_woke" }, function(env)
         wifi:set({
             icon = {
                 string = connected and icons.wifi.connected or icons.wifi.disconnected,
-                color = connected and colors.white or colors.red
+                color = connected and colors.status.muted or colors.status.alert
             }
         })
     end)

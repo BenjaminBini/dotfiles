@@ -25,13 +25,14 @@ local volume_icon = sbar.add("item", "widgets.volume2", {
         string = icons.volume._100,
         width = 0,
         align = "left",
-        color = colors.grey,
+        color = colors.status.muted,
         font = {
             style = settings.font.style_map["Regular"],
             size = 14.0
         }
     },
     label = {
+        color = colors.status.muted,
         width = 25,
         align = "left",
         font = {
@@ -59,11 +60,11 @@ sbar.add("item", "widgets.volume.padding", {
 local volume_slider = sbar.add("slider", popup_width, {
     position = "popup." .. volume_bracket.name,
     slider = {
-        highlight_color = colors.blue,
+        highlight_color = colors.status.text,
         background = {
-            height = 6,
-            corner_radius = 3,
-            color = colors.bg2
+            height = 4,
+            corner_radius = 0,
+            color = colors.status.idle
         },
         knob = {
             string = "􀀁",
@@ -71,7 +72,7 @@ local volume_slider = sbar.add("slider", popup_width, {
         }
     },
     background = {
-        color = colors.bg1,
+        color = colors.transparent,
         height = 2,
         y_offset = -20
     },
@@ -140,13 +141,12 @@ local function volume_toggle_details(env)
             current_audio_device = result:sub(1, -2)
             sbar.exec("SwitchAudioSource -a -t output", function(available)
                 local current = current_audio_device
-                local color = colors.grey
                 local counter = 0
 
                 for device in string.gmatch(available, '[^\r\n]+') do
-                    local color = colors.grey
+                    local color = colors.status.muted
                     if current == device then
-                        color = colors.white
+                        color = colors.status.text
                     end
                     sbar.add("item", "volume.device." .. counter, {
                         position = "popup." .. volume_bracket.name,
@@ -157,8 +157,8 @@ local function volume_toggle_details(env)
                             color = color
                         },
                         click_script = 'SwitchAudioSource -s "' .. device ..
-                            '" && sketchybar --set /volume.device\\.*/ label.color=' .. colors.grey ..
-                            ' --set $NAME label.color=' .. colors.white
+                            '" && sketchybar --set /volume.device\\.*/ label.color=' .. colors.status.muted ..
+                            ' --set $NAME label.color=' .. colors.status.text
 
                     })
                     counter = counter + 1
