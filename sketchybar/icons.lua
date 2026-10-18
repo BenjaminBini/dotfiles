@@ -6,6 +6,7 @@ return {
     empire = "",
     gear = "􀍟",
     cpu = "􀫥",
+    disk = "\u{f01bc}", -- nf-md-database
     nuke = "",
     clipboard = "􀉄",
 
