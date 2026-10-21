@@ -1,3 +1,5 @@
+local stallprobe = require("stallprobe")
+
 local M = {}
 
 local CAPS_LOCK_USAGE = "0x700000039"
@@ -120,7 +122,7 @@ function M.start()
   if not installMapping() then return false end
 
   local types = hs.eventtap.event.types
-  tap = hs.eventtap.new({ types.keyDown, types.keyUp, types.flagsChanged }, function(event)
+  tap = hs.eventtap.new({ types.keyDown, types.keyUp, types.flagsChanged }, stallprobe.wrap("hyperkey.tap", function(event)
     if event:getKeyCode() ~= F18 then
       -- The posted modifier events only reach Hammerspoon's own modifier view,
       -- not the system state, so hotkeys see the chord only on the key's flags.
@@ -143,7 +145,7 @@ function M.start()
       replacements = setHeld(false, event:getFlags())
     end
     return true, replacements
-  end):start()
+  end)):start()
 
   if not shutdownInstalled then
     shutdownInstalled = true

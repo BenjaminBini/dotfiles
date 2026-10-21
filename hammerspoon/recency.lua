@@ -2,6 +2,8 @@
 -- most recently focused first. Cycling freezes the order for the duration
 -- of a hold; commit() records the window the hold ended on as most recent.
 
+local stallprobe = require("stallprobe")
+
 local M = {}
 
 local order = {} -- window ids, most recent first
@@ -68,12 +70,12 @@ function M.start()
   local focused = wf:getWindows()
   for i = #focused, 1, -1 do bump(focused[i]:id()) end
 
-  wf:subscribe(hs.window.filter.windowFocused, function(win)
+  wf:subscribe(hs.window.filter.windowFocused, stallprobe.wrap("recency.focused", function(win)
     if win and not frozen then bump(win:id()) end
-  end)
-  wf:subscribe(hs.window.filter.windowDestroyed, function(win)
+  end))
+  wf:subscribe(hs.window.filter.windowDestroyed, stallprobe.wrap("recency.destroyed", function(win)
     if win then remove(win:id()) end
-  end)
+  end))
 end
 
 return M

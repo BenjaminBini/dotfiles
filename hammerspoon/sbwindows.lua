@@ -4,6 +4,8 @@
 -- (id, app, display, focused) is a contract between the two — change one side
 -- and you must change the other.
 
+local stallprobe = require("stallprobe")
+
 local M = {}
 
 local STATE_PATH = os.getenv("HOME") .. "/.cache/sketchybar-windows.json"
@@ -69,13 +71,13 @@ end
 
 local function schedule()
   if publishTimer then publishTimer:stop() end
-  publishTimer = hs.timer.doAfter(COALESCE, publish)
+  publishTimer = hs.timer.doAfter(COALESCE, stallprobe.wrap("sbwindows.publish", publish))
 end
 
 local function scheduleThroughSettle()
   schedule()
   if settleTimer then settleTimer:stop() end
-  settleTimer = hs.timer.doAfter(SETTLE, publish)
+  settleTimer = hs.timer.doAfter(SETTLE, stallprobe.wrap("sbwindows.publish", publish))
 end
 
 -- Re-publishes from scratch: use after anything that can desync the strip

@@ -15,6 +15,7 @@ local sbwindows = require("sbwindows")
 local toast = require("toast")
 local windowfocus = require("windowfocus")
 local wm = require("wm")
+local stallprobe = require("stallprobe")
 
 -- Called by name from SketchyBar's window strip: each entry's click script is
 -- `hs -c 'hsFocusWindow(<id>)'`.
@@ -29,10 +30,10 @@ local hypershift = { "cmd", "alt", "ctrl", "shift" }
 -- Every hyper shortcut cancels the app-shortcut hint: a press says the user
 -- already knows the letter they want.
 local function bind(mods, key, fn)
-  hs.hotkey.bind(mods, key, function()
+  hs.hotkey.bind(mods, key, stallprobe.wrap("hotkey " .. table.concat(mods, "+") .. " " .. tostring(key), function()
     hyperhint.cancel()
     fn()
-  end)
+  end))
 end
 
 -- Find a bundle id with: osascript -e 'id of app "Name"'
@@ -170,6 +171,7 @@ local sections = {
 }
 bind(hyper, "H", function() cheatsheet.toggle(sections) end)
 
+stallprobe.start()
 hyperkey.start()
 modifierdisplay.start()
 recency.start()

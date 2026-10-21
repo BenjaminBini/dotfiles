@@ -10,6 +10,7 @@ local toast = require("toast")
 local windowfocus = require("windowfocus")
 local windowanim = require("windowanim")
 local windowops = require("windowops")
+local stallprobe = require("stallprobe")
 
 local M = {}
 
@@ -482,11 +483,7 @@ end
 -- arrangement id (mapped via display UUID), e.g. LAYOUT_2=grid.
 local SKETCHYBAR = "/opt/homebrew/bin/sketchybar"
 
-local function notifySketchybar()
-  local out = hs.execute(SKETCHYBAR .. " --query displays 2>/dev/null")
-  local ok, displays = pcall(hs.json.decode, out or "")
-  if not ok or type(displays) ~= "table" then return end
-
+local function triggerLayoutChange(displays)
   local arrByUUID = {}
   for _, d in ipairs(displays) do arrByUUID[d.UUID:upper()] = d["arrangement-id"] end
 
@@ -498,6 +495,24 @@ local function notifySketchybar()
     end
   end
   hs.task.new(SKETCHYBAR, nil, args):start()
+end
+
+-- Asynchronous: a hung SketchyBar must not block the main thread, which
+-- would stall every keystroke through the hyperkey tap.
+local function notifySketchybar()
+  local task = hs.task.new(SKETCHYBAR, function(exitCode, out)
+    if exitCode ~= 0 then
+      hs.printf("wm: sketchybar --query displays exited %d", exitCode)
+      return
+    end
+    local ok, displays = pcall(hs.json.decode, out or "")
+    if not ok or type(displays) ~= "table" then
+      hs.printf("wm: sketchybar --query displays returned unreadable JSON")
+      return
+    end
+    triggerLayoutChange(displays)
+  end, { "--query", "displays" })
+  if not task or not task:start() then hs.printf("wm: cannot start %s", SKETCHYBAR) end
 end
 
 -- Tells SketchyBar whether the focused window floats: FLOAT=float|tile|none.
@@ -872,9 +887,9 @@ local function scheduleScreenRefresh()
   screenRefreshGeneration = screenRefreshGeneration + 1
   if screenSettleTimer then screenSettleTimer:stop() end
   local generation = screenRefreshGeneration
-  screenSettleTimer = hs.timer.doAfter(0.3, function()
+  screenSettleTimer = hs.timer.doAfter(0.3, stallprobe.wrap("wm.refreshScreens", function()
     refreshScreens(generation)
-  end)
+  end))
 end
 
 function M.start()
@@ -886,34 +901,34 @@ function M.start()
   wf = hs.window.filter.new(true)
 
   -- Callbacks can receive nil for windows that vanished mid-event.
-  wf:subscribe({ "windowCreated", "windowUnminimized", "windowUnhidden" }, function(win)
+  wf:subscribe({ "windowCreated", "windowUnminimized", "windowUnhidden" }, stallprobe.wrap("wm.windowAdded", function(win)
     if not win or floating.isFloating(win, manual) then return end
     apply(win:screen())
-  end)
+  end))
 
-  wf:subscribe({ "windowDestroyed", "windowMinimized", "windowHidden" }, function(win)
+  wf:subscribe({ "windowDestroyed", "windowMinimized", "windowHidden" }, stallprobe.wrap("wm.windowRemoved", function(win)
     if not win then return end
     local affected = removeFromOrders(win:id())
     manual[win:id()] = nil
     applyAffected(affected)
-  end)
+  end))
 
-  wf:subscribe("windowMoved", function(win)
+  wf:subscribe("windowMoved", stallprobe.wrap("wm.windowMoved", function(win)
     if not win then return end
     -- The filter emits after a pause in movement, even if the mouse button is
     -- still held. Mouse drags are finalized exclusively by leftMouseUp below.
     if dragging or suppressed(win:screen()) or floating.isFloating(win, manual) then return end
     dropReorder(win)
-  end)
+  end))
 
-  wf:subscribe("windowFocused", function() notifyFloat() end)
+  wf:subscribe("windowFocused", stallprobe.wrap("wm.windowFocused", function() notifyFloat() end))
 
   -- hs.window.filter coalesces windowMoved for a fixed 0.5s after a drag
   -- ends; snap on mouse-up instead so it feels instant. The windowMoved
   -- subscription stays as fallback for non-mouse moves (its late firing is
   -- absorbed by the suppress() from our apply).
   local types = hs.eventtap.event.types
-  dragTap = hs.eventtap.new({ types.leftMouseDragged, types.leftMouseUp }, function(e)
+  dragTap = hs.eventtap.new({ types.leftMouseDragged, types.leftMouseUp }, stallprobe.wrap("wm.dragTap", function(e)
     if e:getType() == types.leftMouseDragged then
       if not dragging then
         local win = hs.window.focusedWindow()
@@ -958,9 +973,7 @@ function M.start()
         end
         dropReorder(liveWindow)
       end
-      hs.timer.doAfter(0.05, function() -- let AX report the final frame
-        finishDrop()
-      end)
+      hs.timer.doAfter(0.05, stallprobe.wrap("wm.finishDrop", finishDrop)) -- let AX report the final frame
 
       local pending = pendingDropFinishes
       pendingDropFinishes = {}
@@ -970,7 +983,7 @@ function M.start()
       if screenRefreshPending then scheduleScreenRefresh() end
     end
     return false
-  end)
+  end))
   dragTap:start()
 
   if hs.screen.watcher and hs.screen.watcher.new then
