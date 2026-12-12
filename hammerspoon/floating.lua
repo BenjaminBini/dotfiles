@@ -16,16 +16,15 @@ M.apps = {
   ["com.raycast.macos"] = true,
 }
 
-local function isPictureInPicture(win)
-  return (win:title() or ""):match("[Pp]icture.in.[Pp]icture") ~= nil
+local function isPictureInPicture(title)
+  return title:match("[Pp]icture.in.[Pp]icture") ~= nil
 end
 
 -- Preferences/settings windows are usually AXStandardWindow, so only the
 -- title gives them away. English and French spellings.
 local SETTINGS_TITLES = { "[Pp]references", "[Ss]ettings", "[Pp]r.-f.-rences", "[Rr].-glages" }
 
-local function isSettings(win)
-  local title = win:title() or ""
+local function isSettings(title)
   for _, pattern in ipairs(SETTINGS_TITLES) do
     if title:match(pattern) then return true end
   end
@@ -45,9 +44,11 @@ end
 function M.intrinsicReason(win)
   local app = win:application()
   if app and M.apps[app:bundleID()] then return "app-list" end
-  if isPictureInPicture(win) then return "pip" end
+  -- One accessibility read serves both title checks.
+  local title = win:title() or ""
+  if isPictureInPicture(title) then return "pip" end
   if not win:isStandard() then return "non-standard" end
-  if isSettings(win) then return "settings" end
+  if isSettings(title) then return "settings" end
   if isFixedSize(win) then return "fixed-size" end
   return nil
 end

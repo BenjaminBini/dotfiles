@@ -105,6 +105,7 @@ local function window(id, owner, screen, standard, title, frame)
   function result:screen() self.screenCalls = self.screenCalls + 1; return self._screen end
   function result:isStandard() return self._standard end
   function result:isMinimized() return false end
+  function result:isMaximizable() return true end
   function result:title() return self._title end
   function result:frame() return self._frame end
   owner.windows[#owner.windows + 1] = result
@@ -171,6 +172,16 @@ package.preload.windowanim = function()
       end
       return true
     end,
+  }
+end
+package.preload.stallprobe = function()
+  return { wrap = function(_, fn) return fn end, start = function() end }
+end
+package.preload.wakeguard = function()
+  return {
+    quiet = function() return false end,
+    onSettled = function() end,
+    start = function() end,
   }
 end
 package.preload.windowops = function()
@@ -245,7 +256,14 @@ hs = {
   },
   execute = function() executeCalls = executeCalls + 1; return "" end,
   json = { decode = function() return nil end },
-  task = { new = function() return { start = function() end } end },
+  -- The layout publish starts with an asynchronous display query.
+  task = {
+    new = function(_, _, args)
+      if args and args[1] == "--query" then executeCalls = executeCalls + 1 end
+      return { start = function() return true end }
+    end,
+  },
+  printf = function() end,
 }
 
 local wm = dofile(testDir .. "../wm.lua")

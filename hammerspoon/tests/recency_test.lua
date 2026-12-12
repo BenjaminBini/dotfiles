@@ -2,6 +2,17 @@ local test = dofile((debug.getinfo(1, "S").source:match("^@(.*/)") or "./")
   .. "support/harness.lua")
 local callbacks = {}
 
+package.preload.stallprobe = function()
+  return { wrap = function(_, fn) return fn end, start = function() end }
+end
+package.preload.wakeguard = function()
+  return {
+    quiet = function() return false end,
+    onSettled = function() end,
+    start = function() end,
+  }
+end
+
 local function window(id, role)
   return {
     id = function() return id end,

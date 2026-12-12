@@ -3,6 +3,9 @@
 require("hs.ipc") -- enables the `hs` shell CLI (hs -c 'hs.reload()')
 
 hs.window.animationDuration = 0
+-- An app that stops answering accessibility calls (typically just after a
+-- wake) blocks the main thread for this long per call. The default is 6s.
+hs.window.timeout(0.5)
 
 hs.hotkey.bind({ "cmd", "ctrl" }, "r", hs.reload)
 
@@ -17,11 +20,59 @@ local windowfocus = require("windowfocus")
 local wm = require("wm")
 local stallprobe = require("stallprobe")
 
--- Called by name from SketchyBar's window strip: each entry's click script is
--- `hs -c 'hsFocusWindow(<id>)'`.
-function hsFocusWindow(id)
-  local win = hs.window.get(tonumber(id))
+-- A click on SketchyBar's window strip. The strip brings the window's app to
+-- the front itself, through its focus_window helper, so a click never waits
+-- for this process, then sends "<window id> <seq>" here. This side repeats the
+-- focus with the accessibility permission the helper may lack, which settles
+-- the key window and its place among the app's windows, and puts the click's
+-- number on the next window list.
+--
+-- A datagram, not `hs -c`: the reply of `hs -c` runs a nested run loop inside
+-- its handler, so the calls of quick clicks run inside one another, replies
+-- get lost, and each lost reply leaves a wrapper around print.
+local STRIP_PORT = 47631
+local lastStripClick = 0
+
+-- The server listens on every interface; the strip is on this machine. addr
+-- is a sockaddr: length, family, port, then the host bytes.
+local function fromThisMachine(addr)
+  local family = addr:byte(2)
+  if family == 2 then return addr:byte(5) == 127 end
+  if family ~= 30 then return false end
+  local host = addr:sub(9, 24)
+  return host == string.rep("\0", 15) .. "\1"
+    or host:sub(1, 13) == string.rep("\0", 10) .. "\255\255\127"
+end
+
+-- Clicks that piled up while this process was busy are read one after the
+-- other; only the newest is acted on, so the focus does not replay them.
+local newestStripClick, stripClickTimer
+
+local finishStripClick = stallprobe.wrap("strip.click", function()
+  local click = newestStripClick
+  newestStripClick, stripClickTimer = nil, nil
+  if not click then return end
+
+  local win = sbwindows.window(click.id)
   if win then windowfocus.focus(win, { reason = "sketchybar-window" }) end
+  sbwindows.clicked(click.seq)
+end)
+
+stripClicks = hs.socket.udp.server(STRIP_PORT, function(data, addr)
+  if not fromThisMachine(addr) then return end
+  local id, seq = data:match("^(%d+) (%d+)")
+  id, seq = tonumber(id), tonumber(seq)
+  -- seq grows with every click; one older than the last seen is dropped.
+  if not id or seq < lastStripClick then return end
+  lastStripClick = seq
+
+  newestStripClick = { id = id, seq = seq }
+  if not stripClickTimer then stripClickTimer = hs.timer.doAfter(0.02, finishStripClick) end
+end)
+if stripClicks then
+  stripClicks:receive()
+else
+  hs.printf("init: cannot listen on UDP port %d, strip clicks will not settle the key window", STRIP_PORT)
 end
 
 local hyper = { "cmd", "alt", "ctrl" }
@@ -172,6 +223,7 @@ local sections = {
 bind(hyper, "H", function() cheatsheet.toggle(sections) end)
 
 stallprobe.start()
+require("wakeguard").start()
 hyperkey.start()
 modifierdisplay.start()
 recency.start()

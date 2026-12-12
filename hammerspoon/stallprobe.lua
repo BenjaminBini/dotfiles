@@ -3,7 +3,7 @@
 -- to the Console and to LOG_PATH, which survives a crash or forced reboot.
 local M = {}
 
-local HEARTBEAT = 0.1
+local HEARTBEAT = 0.25
 local STALL_MS = 250 -- heartbeat lateness logged as a stall
 local SLOW_MS = 50 -- wrapped callback duration logged as slow
 local LOG_PATH = os.getenv("HOME") .. "/Library/Logs/hammerspoon-stalls.log"
@@ -33,7 +33,7 @@ function M.wrap(label, fn)
     local started = nowMs()
     local results = table.pack(pcall(fn, ...))
     local ms = nowMs() - started
-    if ms > slowest.ms then slowest = { label = label, ms = ms } end
+    if ms > slowest.ms then slowest.label, slowest.ms = label, ms end
     if ms >= SLOW_MS then log("slow %s %.0fms", label, ms) end
     if not results[1] then error(results[2], 0) end
     return table.unpack(results, 2, results.n)
@@ -51,7 +51,7 @@ local function beat()
       log("stall %.0fms, unwrapped", late)
     end
   end
-  slowest = { label = nil, ms = 0 }
+  slowest.label, slowest.ms = nil, 0
 end
 
 function M.start()

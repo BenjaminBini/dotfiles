@@ -11,6 +11,7 @@ local windowfocus = require("windowfocus")
 local windowanim = require("windowanim")
 local windowops = require("windowops")
 local stallprobe = require("stallprobe")
+local wakeguard = require("wakeguard")
 
 local M = {}
 
@@ -133,50 +134,71 @@ local function isManaged(win)
   return not floating.isFloating(win, manual)
 end
 
-local function managedOnScreen(screen)
-  local wins = {}
-  for _, win in ipairs(recency.visibleWindows()) do
-    local ws = win:screen()
-    local app = win:application()
-    if ws and uuid(ws) == uuid(screen)
-        and not win:isMinimized() and not (app and app:isHidden())
-        and not floating.isFloating(win, manual) then
-      wins[#wins + 1] = win
-    end
-  end
-  return wins
+local function shown(win, app)
+  return not win:isMinimized() and not (app and app:isHidden())
 end
 
-local function visibleOnScreen(screen)
-  local targetUUID = uuid(screen)
-  local wins = {}
-  for _, win in ipairs(recency.visibleWindows()) do
-    local ws = win:screen()
-    local app = win:application()
-    if ws and uuid(ws) == targetUUID and not win:isMinimized()
-        and app and not app:isHidden() then
-      wins[#wins + 1] = win
-    end
-  end
-  return wins
+local function keepManaged(win, app)
+  return shown(win, app) and not floating.isFloating(win, manual)
+end
+
+local function keepVisible(win, app)
+  return app ~= nil and shown(win, app)
 end
 
 -- Focus lists include every ordinary visible window, including windows that
 -- float. Floating is a layout decision; it must not make a window unreachable
 -- from keyboard focus navigation.
-local function focusableOnScreen(screen)
+local function keepFocusable(win, app)
+  return win:isStandard() and shown(win, app)
+end
+
+local function onScreen(screen, keep)
   local targetUUID = uuid(screen)
   local wins = {}
   for _, win in ipairs(recency.visibleWindows()) do
     local ws = win:screen()
-    local app = win:application()
-    if ws and uuid(ws) == targetUUID and win:isStandard()
-        and not win:isMinimized() and not (app and app:isHidden()) then
+    if ws and uuid(ws) == targetUUID and keep(win, win:application()) then
       wins[#wins + 1] = win
     end
   end
   return wins
 end
+
+-- Listing a screen's managed windows reads every window on every screen
+-- through accessibility. A pass that applies several screens shares one
+-- sweep: nothing inside it changes which windows are managed or where.
+local sweep -- { managed = screen UUID -> windows }, alive inside withSweep
+
+local function withSweep(fn)
+  if sweep then return fn() end
+  sweep = {}
+  local ok, err = pcall(fn)
+  sweep = nil
+  if not ok then error(err, 0) end
+end
+
+local function managedByScreen()
+  local byScreen = {}
+  for _, win in ipairs(recency.visibleWindows()) do
+    local ws = win:screen()
+    if ws and keepManaged(win, win:application()) then
+      local id = uuid(ws)
+      byScreen[id] = byScreen[id] or {}
+      byScreen[id][#byScreen[id] + 1] = win
+    end
+  end
+  return byScreen
+end
+
+local function managedOnScreen(screen)
+  if not sweep then return onScreen(screen, keepManaged) end
+  sweep.managed = sweep.managed or managedByScreen()
+  return sweep.managed[uuid(screen)] or {}
+end
+
+local function visibleOnScreen(screen) return onScreen(screen, keepVisible) end
+local function focusableOnScreen(screen) return onScreen(screen, keepFocusable) end
 
 local function removeFromOrders(id)
   local affected = {}
@@ -280,6 +302,24 @@ local function focusOrderOnScreen(screen)
   return wins
 end
 
+local function closeTo(a, b)
+  return math.abs(a.x - b.x) <= 1 and math.abs(a.y - b.y) <= 1
+      and math.abs(a.w - b.w) <= 1 and math.abs(a.h - b.h) <= 1
+end
+
+-- Index of the rect in rects[first..last] whose centre is nearest to point.
+local function nearestCentre(rects, point, first, last)
+  local best, bestDistance = first, math.huge
+  for i = first, last do
+    local rect = rects[i]
+    local dx = point.x - (rect.x + rect.w / 2)
+    local dy = point.y - (rect.y + rect.h / 2)
+    local distance = dx * dx + dy * dy
+    if distance < bestDistance then best, bestDistance = i, distance end
+  end
+  return best
+end
+
 local function framesFor(screen, name, count)
   local sf = layouts.usableFrame(screen)
   if isSplitLayout(name) then
@@ -328,8 +368,7 @@ local function apply(screen, options)
   local frameChanges = {}
   for i, win in ipairs(wins) do
     local cur, f = win:frame(), frames[i]
-    if math.abs(cur.x - f.x) > 1 or math.abs(cur.y - f.y) > 1
-        or math.abs(cur.w - f.w) > 1 or math.abs(cur.h - f.h) > 1 then
+    if not closeTo(cur, f) then
       frameChanges[#frameChanges + 1] = { win = win, frame = f, before = cur }
     end
   end
@@ -365,7 +404,9 @@ local function apply(screen, options)
 end
 
 local function applyAllAtStartup()
-  for _, screen in ipairs(orderedScreens()) do apply(screen) end
+  withSweep(function()
+    for _, screen in ipairs(orderedScreens()) do apply(screen) end
+  end)
 end
 
 local function applyAffected(screenUUIDs, options)
@@ -378,9 +419,11 @@ local function applyAffected(screenUUIDs, options)
     applyOptions.nativeBatch = nativeBatch
   end
 
-  for _, screen in ipairs(orderedScreens()) do
-    if screenUUIDs[uuid(screen)] then apply(screen, applyOptions) end
-  end
+  withSweep(function()
+    for _, screen in ipairs(orderedScreens()) do
+      if screenUUIDs[uuid(screen)] then apply(screen, applyOptions) end
+    end
+  end)
   if nativeBatch and #nativeBatch > 0 then
     local animationScreen = options.animationScreen or currentScreen()
     windowanim.apply(
@@ -398,14 +441,7 @@ local function nearestRegion(regions, point)
       return i
     end
   end
-  local best, bestDistance = 1, math.huge
-  for i, region in ipairs(regions) do
-    local dx = point.x - (region.x + region.w / 2)
-    local dy = point.y - (region.y + region.h / 2)
-    local distance = dx * dx + dy * dy
-    if distance < bestDistance then best, bestDistance = i, distance end
-  end
-  return best
+  return nearestCentre(regions, point, 1, #regions)
 end
 
 -- A dragged window takes the slot it was dropped on. In a split layout only
@@ -446,14 +482,7 @@ local function dropReorder(win)
       firstCandidate, lastCandidate = 1, #frames
     end
 
-    local best, bestDist = firstCandidate, math.huge
-    for i = firstCandidate, lastCandidate do
-      local f = frames[i]
-      local dx = c.x - (f.x + f.w / 2)
-      local dy = c.y - (f.y + f.h / 2)
-      local d = dx * dx + dy * dy
-      if d < bestDist then best, bestDist = i, d end
-    end
+    local best = nearestCentre(frames, c, firstCandidate, lastCandidate)
     table.insert(list, best, win:id())
     splitOf[screenID] = isSplitLayout(name) and split or nil
     saveOrder()
@@ -462,11 +491,7 @@ local function dropReorder(win)
     -- avoids unnecessary frame work on every mouse-up.
     local f = frames[best]
     local after = table.concat(list, ",") .. "|" .. tostring(splitOf[screenID])
-    if after == before
-        and math.abs(cur.x - f.x) <= 1 and math.abs(cur.y - f.y) <= 1
-        and math.abs(cur.w - f.w) <= 1 and math.abs(cur.h - f.h) <= 1 then
-      return
-    end
+    if after == before and closeTo(cur, f) then return end
   end
   applyAffected(affected, {
     duration = DROP_ANIM,
@@ -516,10 +541,16 @@ local function notifySketchybar()
 end
 
 -- Tells SketchyBar whether the focused window floats: FLOAT=float|tile|none.
-local function notifyFloat()
+-- Most focus changes keep the state, so an unchanged one is not sent again;
+-- force resends it for a bar that has just started and knows nothing.
+local lastFloatState
+
+local function notifyFloat(force)
   local win = hs.window.focusedWindow()
   local state = "none"
   if win then state = floating.isFloating(win, manual) and "float" or "tile" end
+  if state == lastFloatState and not force then return end
+  lastFloatState = state
   hs.task.new(SKETCHYBAR, nil, { "--trigger", "wm_float_change", "FLOAT=" .. state }):start()
 end
 
@@ -547,7 +578,7 @@ end
 -- Called by the sketchybar item on its init to pull the current state.
 M.sketchybarSync = function()
   notifySketchybar()
-  notifyFloat()
+  notifyFloat(true)
 end
 
 function M.setLayout(name)
@@ -562,6 +593,8 @@ function M.setLayout(name)
   if win and win:screen() == screen and isManaged(win) then
     if name then -- promote the focused window to main (slot 1)
       removeFromOrders(win:id())
+      -- The window filter can lag behind focus and leave the list unset.
+      order[screenID] = order[screenID] or {}
       table.insert(order[screenID], 1, win:id())
       saveOrder()
     else
@@ -594,7 +627,7 @@ function M.moveSlot(delta)
   if not win then return end
   local screen = win:screen()
   reconcile(screen)
-  local list = order[uuid(screen)]
+  local list = order[uuid(screen)] or {}
   for i, id in ipairs(list) do
     if id == win:id() then
       local j = ((i - 1 + delta) % #list) + 1
@@ -634,7 +667,7 @@ function M.moveDir(dir)
   local target = found and found[1]
   if not target then return end
 
-  local list = order[uuid(screen)]
+  local list = order[uuid(screen)] or {}
   local i, j
   for k, id in ipairs(list) do
     if id == win:id() then i = k elseif id == target:id() then j = k end
@@ -861,10 +894,23 @@ local dragging = false
 local draggedWindow, draggedWindowID
 local pendingDropFinishes = {}
 
+-- A timer nothing references can be collected before it fires, which would
+-- drop a reorder silently; each one is held here until it has run.
+local dropTimers = {}
+
+local function later(delay, fn)
+  local timer
+  timer = hs.timer.doAfter(delay, function()
+    if timer then dropTimers[timer] = nil end
+    fn()
+  end)
+  if timer then dropTimers[timer] = true end
+end
+
 local function refreshScreens(generation)
   if generation ~= screenRefreshGeneration then return end
   screenSettleTimer = nil
-  if dragging then
+  if dragging or wakeguard.quiet() then
     screenRefreshPending = true
     return
   end
@@ -872,10 +918,12 @@ local function refreshScreens(generation)
   dropzones.hide()
 
   local connected = {}
-  for _, screen in ipairs(orderedScreens()) do
-    connected[uuid(screen)] = true
-    apply(screen)
-  end
+  withSweep(function()
+    for _, screen in ipairs(orderedScreens()) do
+      connected[uuid(screen)] = true
+      apply(screen)
+    end
+  end)
   for screenID in pairs(suppressUntilByScreen) do
     if not connected[screenID] then suppressUntilByScreen[screenID] = nil end
   end
@@ -897,12 +945,14 @@ function M.start()
   dragging = false
   draggedWindow, draggedWindowID = nil, nil
   pendingDropFinishes = {}
+  dropTimers = {}
 
   wf = hs.window.filter.new(true)
 
   -- Callbacks can receive nil for windows that vanished mid-event.
   wf:subscribe({ "windowCreated", "windowUnminimized", "windowUnhidden" }, stallprobe.wrap("wm.windowAdded", function(win)
-    if not win or floating.isFloating(win, manual) then return end
+    -- During a wake the settle refresh re-applies every monitor.
+    if not win or wakeguard.quiet() or floating.isFloating(win, manual) then return end
     apply(win:screen())
   end))
 
@@ -914,7 +964,8 @@ function M.start()
   end))
 
   wf:subscribe("windowMoved", stallprobe.wrap("wm.windowMoved", function(win)
-    if not win then return end
+    -- Moves during a wake come from displays reconnecting, not from the user.
+    if not win or wakeguard.quiet() then return end
     -- The filter emits after a pause in movement, even if the mouse button is
     -- still held. Mouse drags are finalized exclusively by leftMouseUp below.
     if dragging or suppressed(win:screen()) or floating.isFloating(win, manual) then return end
@@ -928,7 +979,7 @@ function M.start()
   -- subscription stays as fallback for non-mouse moves (its late firing is
   -- absorbed by the suppress() from our apply).
   local types = hs.eventtap.event.types
-  dragTap = hs.eventtap.new({ types.leftMouseDragged, types.leftMouseUp }, stallprobe.wrap("wm.dragTap", function(e)
+  local onMouse = stallprobe.wrap("wm.dragTap", function(e)
     if e:getType() == types.leftMouseDragged then
       if not dragging then
         local win = hs.window.focusedWindow()
@@ -968,28 +1019,35 @@ function M.start()
         local deadline = suppressionDeadline(screen)
         local now = hs.timer.secondsSinceEpoch()
         if now < deadline then
-          hs.timer.doAfter(deadline - now + 0.01, finishDrop)
+          later(deadline - now + 0.01, finishDrop)
           return
         end
         dropReorder(liveWindow)
       end
-      hs.timer.doAfter(0.05, stallprobe.wrap("wm.finishDrop", finishDrop)) -- let AX report the final frame
+      later(0.05, stallprobe.wrap("wm.finishDrop", finishDrop)) -- let AX report the final frame
 
       local pending = pendingDropFinishes
       pendingDropFinishes = {}
       for _, pendingFinish in ipairs(pending) do
-        hs.timer.doAfter(0.05, pendingFinish)
+        later(0.05, pendingFinish)
       end
       if screenRefreshPending then scheduleScreenRefresh() end
     end
     return false
-  end))
+  end)
+  -- A drag sends an event per pointer move, and only the first one of a
+  -- gesture carries anything new; the rest return before the timed handler.
+  dragTap = hs.eventtap.new({ types.leftMouseDragged, types.leftMouseUp }, function(e)
+    if dragging and e:getType() == types.leftMouseDragged then return false end
+    return onMouse(e)
+  end)
   dragTap:start()
 
   if hs.screen.watcher and hs.screen.watcher.new then
     screenWatcher = hs.screen.watcher.new(scheduleScreenRefresh)
     screenWatcher:start()
   end
+  wakeguard.onSettled(scheduleScreenRefresh)
 
   applyAllAtStartup()
   notifySketchybar()

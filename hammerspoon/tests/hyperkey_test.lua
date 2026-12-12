@@ -10,6 +10,17 @@ local stopped = false
 local tick
 local f18Down = true
 
+package.preload.stallprobe = function()
+  return { wrap = function(_, fn) return fn end, start = function() end }
+end
+package.preload.wakeguard = function()
+  return {
+    quiet = function() return false end,
+    onSettled = function() end,
+    start = function() end,
+  }
+end
+
 package.preload.keystate_native = function()
   return { isDown = function(key) return key == 79 and f18Down end }
 end

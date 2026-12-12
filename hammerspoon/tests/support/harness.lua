@@ -28,6 +28,15 @@ function M.stubModules(overrides)
     toast = {},
     windowfocus = {},
     windowops = {},
+    stallprobe = {
+      wrap = function(_, fn) return fn end,
+      start = function() end,
+    },
+    wakeguard = {
+      quiet = function() return false end,
+      onSettled = function() end,
+      start = function() end,
+    },
   }
 
   for name, module in pairs(overrides or {}) do modules[name] = module end
@@ -75,6 +84,12 @@ function M.hs(overrides)
       end,
     },
     execute = function() return "" end,
+    printf = function() end,
+    task = {
+      new = function()
+        return { start = function() return true end }
+      end,
+    },
     json = { decode = function() return nil end },
   }, overrides)
 end
