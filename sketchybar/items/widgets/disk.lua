@@ -1,78 +1,43 @@
-local icons = require("icons")
-local colors = require("colors")
 local settings = require("settings")
+local meter = require("items.widgets.meter")
 
--- One sample a minute: the 42px graph holds the last 42 minutes.
 local SAMPLE_SECONDS = 60
+local WARN, ALERT = 80, 90
 
-local disk = sbar.add("graph", "widgets.disk", 42, {
-    position = "right",
-    graph = {
-        color = colors.with_alpha(colors.status.muted, 0.7),
-        fill_color = colors.with_alpha(colors.status.muted, 0.18),
-        line_width = 1.0
-    },
-    background = {
-        height = 22,
-        color = { alpha = 0 },
-        border_color = { alpha = 0 },
-        drawing = true
-    },
-    icon = {
-        string = icons.disk,
-        color = colors.status.muted,
-        font = { family = settings.font.text, size = 16.0 }
-    },
-    label = {
-        string = "??%",
-        font = {
-            family = settings.font.numbers,
-            style = settings.font.style_map["Bold"],
-            size = 9.0
-        },
-        align = "right",
-        padding_right = 0,
-        width = 0,
-        y_offset = 4
-    },
-    update_freq = SAMPLE_SECONDS,
-    padding_right = settings.paddings + 6
-})
-
-disk:subscribe({ "routine", "forced", "system_woke" }, function()
-    -- The data volume holds everything writable; the read-only system root
-    -- reports a capacity that ignores it.
-    sbar.exec("df -k /System/Volumes/Data | awk 'NR==2{print $5}'", function(out)
-        local used = tonumber(out:match("(%d+)%%"))
-        if not used then
-            disk:set({ label = "?%", icon = { color = colors.status.alert } })
-            return
-        end
-
-        local color, label_color = colors.status.muted, colors.status.text
-        if used > 90 then
-            color, label_color = colors.status.alert, colors.status.alert
-        elseif used > 80 then
-            color, label_color = colors.status.warn, colors.status.warn
-        end
-
-        disk:push({ used / 100 })
-        disk:set({
-            graph = {
-                color = colors.with_alpha(color, 0.7),
-                fill_color = colors.with_alpha(color, 0.18)
-            },
-            label = { string = used .. "%", color = label_color },
-            icon = { color = color }
-        })
-    end)
-end)
-
-disk:subscribe("mouse.clicked", function()
-    sbar.exec("open -a 'Disk Utility'")
-end)
+-- Disk usage moves too slowly for a history to say anything: a level bar.
+local level = meter.level("widgets.disk", 40)
+local value = meter.stack("widgets.disk.value", "DSK", 30)
+value:set({ update_freq = SAMPLE_SECONDS })
 
 sbar.add("item", "widgets.disk.padding", {
     position = "right",
     width = settings.group_paddings
 })
+
+local used_row = meter.row(value, "used")
+local free_row = meter.row(value, "free")
+local total_row = meter.row(value, "total")
+
+meter.popup(value, { value, level }, "open -a 'Disk Utility'")
+
+value:subscribe({ "routine", "forced", "system_woke" }, function()
+    -- The data volume holds everything writable; the read-only system root
+    -- reports a capacity that ignores it. Columns: size, used, free, capacity.
+    sbar.exec("df -H /System/Volumes/Data | awk 'NR==2{print $2, $3, $4, $5}'", function(out)
+        local total, used, free, percent = tostring(out):match("(%S+)%s+(%S+)%s+(%S+)%s+(%d+)%%")
+        percent = tonumber(percent)
+        if not percent then
+            value:set({ label = { string = "?%", color = meter.palette("alert") } })
+            return
+        end
+
+        local state = percent > ALERT and "alert" or percent > WARN and "warn" or "normal"
+        local text_color, line_color = meter.palette(state)
+        value:set({ label = { string = percent .. "%", color = text_color } })
+        level:set({ slider = { percentage = percent, highlight_color = line_color } })
+
+        used_row:set({ label = { string = used } })
+        free_row:set({ label = { string = free } })
+        total_row:set({ label = { string = total } })
+    end)
+end)

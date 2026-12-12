@@ -1,6 +1,8 @@
 local icons = require("icons")
 local colors = require("colors")
 local settings = require("settings")
+local shell_quote = require("helpers.shell_quote")
+local meter = require("items.widgets.meter")
 
 -- Execute the event provider binary which provides the event "network_update"
 -- for the network interface "en0", which is fired every 2.0 seconds.
@@ -8,7 +10,7 @@ sbar.exec(
     "killall network_load >/dev/null; ~/.config/sketchybar/helpers/event_providers/network_load/bin/network_load en0 network_update 2.0")
 
 local popup_width = 250
-local graph_width = 66
+local graph_width = 56
 local graph_peak_decay = 0.92
 -- ponytail: exponential moving average; raise toward 1 for a snappier graph, lower for smoother
 local graph_smoothing = 0.4
@@ -39,54 +41,67 @@ local function graph_value(rate, peak, smoothed)
     return smoothed + graph_smoothing * (value - smoothed), peak
 end
 
--- The graph sits behind its rate label, so it stays dim: a faint fill with
--- a thin line on top.
-local function graph_colors(color)
+-- Two half-height graphs share one column and one axis, the bar's middle:
+-- download rises above it and upload hangs below it. The second graph takes
+-- back the first one's width so it lands on the same x.
+--
+-- A graph can only rise from its bottom edge, so the upload graph is fed the
+-- opposite value (1 - rate): its line then starts at the top edge and drops
+-- as the rate grows. The fill has to follow: the graph paints below its line
+-- in the bar's own color, which leaves the tinted background showing only
+-- between the axis and the line.
+local function upload_colors(color)
     return {
-        color = colors.with_alpha(color, 0.55),
-        fill_color = colors.with_alpha(color, 0.14)
+        graph = {
+            color = colors.with_alpha(color, 0.8),
+            fill_color = settings.bar.background
+        },
+        background = { color = colors.with_alpha(color, 0.16) }
     }
 end
 
-local function network_graph(name, icon)
-    local graph = graph_colors(colors.status.idle)
-    graph.line_width = 1.0
-    return sbar.add("graph", name, graph_width, {
-        position = "right",
-        graph = graph,
-        background = {
-            height = 22,
-            color = { alpha = 0 },
-            border_color = { alpha = 0 },
-            drawing = true
-        },
-        icon = {
-            padding_right = 2,
-            font = {
-                style = settings.font.style_map["Bold"],
-                size = 11.0
-            },
-            string = icon
-        },
-        label = {
-            string = "0 B/s",
-            color = colors.status.muted,
-            font = {
-                family = settings.font.numbers,
-                style = settings.font.style_map["Bold"],
-                size = 11.0
-            },
-            align = "right",
-            padding_right = 0,
-            width = 0
-        },
-        padding_left = 2,
-        padding_right = 7
-    })
-end
+local RATE_FONT = {
+    family = settings.font.numbers,
+    style = settings.font.style_map["Semibold"],
+    size = 10.0
+}
 
-local wifi_up = network_graph("widgets.wifi1", icons.wifi.upload)
-local wifi_down = network_graph("widgets.wifi2", icons.wifi.download)
+local wifi_down = meter.graph("widgets.net.down", graph_width, 10, { y_offset = 5 })
+local wifi_up = meter.graph("widgets.net.up", graph_width, 10, {
+    y_offset = -5,
+    padding_right = -graph_width
+})
+wifi_up:set(upload_colors(colors.status.muted))
+-- An empty graph holds zeros, which this one would draw as full upload.
+local no_upload = {}
+for i = 1, graph_width do no_upload[i] = 1 end
+wifi_up:push(no_upload)
+
+-- Both rates in one item, stacked the way a meter stacks a name and a value.
+local rates = sbar.add("item", "widgets.net.rates", {
+    position = "right",
+    padding_left = 4,
+    padding_right = 6,
+    icon = {
+        string = "↓ 0 B/s",
+        width = 0,
+        y_offset = 6,
+        color = colors.status.muted,
+        padding_left = 0,
+        padding_right = 0,
+        font = RATE_FONT
+    },
+    label = {
+        string = "↑ 0 B/s",
+        width = 74,
+        align = "left",
+        y_offset = -6,
+        color = colors.status.muted,
+        padding_left = 0,
+        padding_right = 0,
+        font = RATE_FONT
+    }
+})
 
 local wifi = sbar.add("item", "widgets.wifi.padding", {
     position = "right",
@@ -96,22 +111,23 @@ local wifi = sbar.add("item", "widgets.wifi.padding", {
 })
 
 -- Background around the item
-local wifi_bracket = sbar.add("bracket", "widgets.wifi.bracket", { wifi.name, wifi_up.name, wifi_down.name }, {
-    background = {
-        drawing = false,
-        border_width = 0
-    },
-    popup = {
-        align = "center",
-        height = 30
-    }
-})
+local wifi_bracket = sbar.add("bracket", "widgets.wifi.bracket",
+    { wifi.name, rates.name, wifi_up.name, wifi_down.name }, {
+        background = meter.open_background,
+        popup = {
+            align = "center",
+            height = 30
+        }
+    })
+
+-- A background's color turns it on at creation; see meter.popup.
+wifi_bracket:set({ background = { drawing = false } })
 
 local ssid = sbar.add("item", {
     position = "popup." .. wifi_bracket.name,
     icon = {
         font = {
-            style = settings.font.style_map["BoQld"]
+            style = settings.font.style_map["Bold"]
         },
         string = icons.wifi.router
     },
@@ -194,33 +210,34 @@ sbar.add("item", {
     width = settings.group_paddings
 })
 
-wifi_up:subscribe("network_update", function(env)
+-- nil until the first sample, so the first one always sets the colors.
+local down_active, up_active = nil, nil
+
+rates:subscribe("network_update", function(env)
     local upload = tonumber(env.upload_bps) or 0
     local download = tonumber(env.download_bps) or 0
     upload_smoothed, upload_peak = graph_value(upload, upload_peak, upload_smoothed)
     download_smoothed, download_peak = graph_value(download, download_peak, download_smoothed)
 
-    wifi_up:push({ upload_smoothed })
+    wifi_up:push({ 1 - upload_smoothed })
     wifi_down:push({ download_smoothed })
+    rates:set({
+        icon = { string = "↓ " .. format_rate(download) },
+        label = { string = "↑ " .. format_rate(upload) }
+    })
 
-    local up_color = upload < 1 and colors.status.idle or colors.status.muted
-    local down_color = download < 1 and colors.status.idle or colors.status.muted
-    wifi_up:set({
-        graph = graph_colors(up_color),
-        icon = { color = up_color },
-        label = {
-            string = format_rate(upload),
-            color = upload < 1 and colors.status.muted or colors.status.text
-        }
-    })
-    wifi_down:set({
-        graph = graph_colors(down_color),
-        icon = { color = down_color },
-        label = {
-            string = format_rate(download),
-            color = download < 1 and colors.status.muted or colors.status.text
-        }
-    })
+    -- A direction carrying traffic is bright; an idle one steps back.
+    local down_now, up_now = download >= 1, upload >= 1
+    if down_now ~= down_active then
+        down_active = down_now
+        rates:set({ icon = { color = down_now and colors.status.text or colors.status.muted } })
+        wifi_down:set({ graph = meter.graph_colors(down_now and colors.status.muted or colors.status.idle) })
+    end
+    if up_now ~= up_active then
+        up_active = up_now
+        rates:set({ label = { color = up_now and colors.status.text or colors.status.muted } })
+        wifi_up:set(upload_colors(up_now and colors.status.muted or colors.status.idle))
+    end
 end)
 
 wifi:subscribe({ "wifi_change", "system_woke" }, function(env)
@@ -236,7 +253,9 @@ wifi:subscribe({ "wifi_change", "system_woke" }, function(env)
 end)
 
 local function hide_details()
+    meter.release(hide_details)
     wifi_bracket:set({
+        background = { drawing = false },
         popup = {
             drawing = false
         }
@@ -246,7 +265,9 @@ end
 local function toggle_details()
     local should_draw = wifi_bracket:query().popup.drawing == "off"
     if should_draw then
+        meter.claim(hide_details)
         wifi_bracket:set({
+            background = { drawing = true },
             popup = {
                 drawing = true
             }
@@ -283,6 +304,7 @@ end
 
 wifi_up:subscribe("mouse.clicked", toggle_details)
 wifi_down:subscribe("mouse.clicked", toggle_details)
+rates:subscribe("mouse.clicked", toggle_details)
 wifi:subscribe("mouse.clicked", toggle_details)
 wifi:subscribe("mouse.exited.global", hide_details)
 
@@ -291,7 +313,7 @@ local function copy_label_to_clipboard(env)
         return
     end
     local label = sbar.query(env.NAME).label.value
-    sbar.exec("echo \"" .. label .. "\" | pbcopy")
+    sbar.exec("printf '%s\\n' " .. shell_quote(label) .. " | pbcopy")
     sbar.set(env.NAME, {
         label = {
             string = icons.clipboard,

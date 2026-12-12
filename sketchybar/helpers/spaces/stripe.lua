@@ -11,9 +11,14 @@ local ITEM = "focus.stripe"
 local at_x = nil
 local at_display = nil
 local at_color = nil
+local at_shift = nil
+local at_width = nil
 local attached = false
 
 local stripe = {}
+
+-- Set by the strip: called when the stripe is clicked.
+stripe.on_click = nil
 
 -- SketchyBar reports an item's on-screen rect per display, and uses the origin
 -- -9999 for the displays the item is absent from. The query fails for an item
@@ -32,9 +37,13 @@ local function item_rect(item_name)
     end
 end
 
+local function forget()
+    at_x, at_display, at_color, at_shift, at_width = nil, nil, nil, nil, nil
+end
+
 local function hide()
     sbar.set(ITEM, { drawing = false })
-    at_x, at_display, at_color = nil, nil, nil
+    forget()
 end
 
 -- Puts the stripe item back at the end of the strip. New window items append,
@@ -43,7 +52,7 @@ function stripe.reattach()
     if attached then sbar.remove(ITEM) end
 
     local height = settings.workspace.focus_indicator_height
-    sbar.add("item", ITEM, {
+    local item = sbar.add("item", ITEM, {
         drawing = false,
         icon = { drawing = false },
         label = { drawing = false },
@@ -58,8 +67,11 @@ function stripe.reattach()
             padding_right = 0
         }
     })
+    item:subscribe("mouse.clicked", function()
+        if stripe.on_click then stripe.on_click() end
+    end)
     attached = true
-    at_x, at_display, at_color = nil, nil, nil
+    forget()
 end
 
 -- Places the stripe over the focused app. When it already marks another app of
@@ -74,7 +86,8 @@ end
 -- stripe's window must cover the focused app and nothing else. The item moves
 -- by its paddings: padding_left shifts it left from the strip's end onto the
 -- app, and padding_right gives the same distance back so it takes no room.
--- It takes the focused app's click script, since it sits over that app.
+-- While it slides it also passes over the apps in between, so its click is not
+-- tied to one app: the strip works out which app is under the pointer.
 function stripe.place(focused_item, last_item_name, display)
     if not attached then stripe.reattach() end
     if focused_item == nil or last_item_name == nil then return hide() end
@@ -88,8 +101,22 @@ function stripe.place(focused_item, last_item_name, display)
     local width = math.floor(target.width)
     local to_shift = math.floor(strip_end - target.x)
 
+    -- Already there, or on its way there: most syncs change nothing for the
+    -- stripe, and setting it again would cut a slide in progress short.
+    if at_x == target.x and at_display == target.display and at_color == focused_item.color
+        and at_shift == to_shift and at_width == width then
+        return
+    end
+
     local travels = at_x ~= nil and at_display == target.display and at_x ~= target.x
-    local from_shift = travels and math.floor(strip_end - at_x) or to_shift
+    -- A focus change during a slide starts from where the stripe is now, not
+    -- from where it was heading, so it turns instead of jumping.
+    local from_x = at_x
+    if travels then
+        local live = item_rect(ITEM)
+        if live and live.display == target.display then from_x = live.x end
+    end
+    local from_shift = travels and math.floor(strip_end - from_x) or to_shift
     local from_color = travels and at_color or focused_item.color
 
     local command = string.format(
@@ -104,9 +131,17 @@ function stripe.place(focused_item, last_item_name, display)
             focused_item.color)
     end
 
-    sbar.set(ITEM, { click_script = focused_item.click_script })
     exec(command)
     at_x, at_display, at_color = target.x, target.display, focused_item.color
+    at_shift, at_width = to_shift, width
+end
+
+-- Where an item is on screen right now; for the stripe, mid-slide included.
+stripe.item_rect = item_rect
+
+function stripe.rect()
+    if at_x == nil then return nil end
+    return item_rect(ITEM)
 end
 
 return stripe

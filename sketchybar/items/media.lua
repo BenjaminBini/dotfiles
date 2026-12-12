@@ -1,5 +1,6 @@
 local icons = require("icons")
 local colors = require("colors")
+local meter = require("items.widgets.meter")
 
 local whitelist = {
     ["Spotify"] = true,
@@ -98,6 +99,11 @@ sbar.add("item", {
     click_script = "nowplaying-cli next"
 })
 
+local function close_popup()
+    meter.release(close_popup)
+    media_cover:set({ popup = { drawing = false } })
+end
+
 local interrupt = 0
 local function animate_detail(detail)
     if (not detail) then
@@ -141,11 +147,7 @@ media_cover:subscribe("media_change", function(env)
             interrupt = interrupt + 1
             sbar.delay(5, animate_detail)
         else
-            media_cover:set({
-                popup = {
-                    drawing = false
-                }
-            })
+            close_popup()
         end
     end
 end)
@@ -160,17 +162,13 @@ media_cover:subscribe("mouse.exited", function(env)
 end)
 
 media_cover:subscribe("mouse.clicked", function(env)
-    media_cover:set({
-        popup = {
-            drawing = "toggle"
-        }
-    })
+    if media_cover:query().popup.drawing == "on" then
+        close_popup()
+        return
+    end
+    -- Closes whichever other popup of the bar is open.
+    meter.claim(close_popup)
+    media_cover:set({ popup = { drawing = true } })
 end)
 
-media_title:subscribe("mouse.exited.global", function(env)
-    media_cover:set({
-        popup = {
-            drawing = false
-        }
-    })
-end)
+media_title:subscribe("mouse.exited.global", close_popup)

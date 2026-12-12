@@ -4,11 +4,7 @@ logger.info("Starting sketchybar configurations")
 
 -- Add the sketchybar module to the package cpath (the module could be
 -- installed into the default search path then this would not be needed)
-package.cpath = package.cpath .. ";/Users/" .. os.getenv("USER") .. "/.local/share/sketchybar_lua/?.so"
-package.cpath = package.cpath ..
-    ';/Users/benjaminbini/Library/Application Support/JetBrains/IntelliJIdea2025.2/plugins/IntelliJ-EmmyLua/debugger/emmy/mac/arm64/?.dylib'
---local dbg = require('emmy_core')
---dbg.tcpConnect('localhost', 9966)
+package.cpath = package.cpath .. ";" .. os.getenv("HOME") .. "/.local/share/sketchybar_lua/?.so"
 
 -- Require the sketchybar module
 sbar = require("sketchybar")

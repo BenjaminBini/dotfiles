@@ -1,6 +1,8 @@
 local colors = require("colors")
 local icons = require("icons")
 local settings = require("settings")
+local shell_quote = require("helpers.shell_quote")
+local meter = require("items.widgets.meter")
 
 local popup_width = 250
 
@@ -81,6 +83,7 @@ local volume_slider = sbar.add("slider", popup_width, {
 
 volume_percent:subscribe("volume_change", function(env)
     local volume = tonumber(env.INFO)
+    if not volume then return end
     local icon = icons.volume._0
     if volume > 60 then
         icon = icons.volume._100
@@ -111,6 +114,7 @@ volume_percent:subscribe("volume_change", function(env)
 end)
 
 local function volume_collapse_details()
+    meter.release(volume_collapse_details)
     local drawing = volume_bracket:query().popup.drawing == "on"
     if not drawing then
         return
@@ -132,6 +136,8 @@ local function volume_toggle_details(env)
 
     local should_draw = volume_bracket:query().popup.drawing == "off"
     if should_draw then
+        -- Closes whichever other popup of the bar is open.
+        meter.claim(volume_collapse_details)
         volume_bracket:set({
             popup = {
                 drawing = true
@@ -156,8 +162,8 @@ local function volume_toggle_details(env)
                             string = device,
                             color = color
                         },
-                        click_script = 'SwitchAudioSource -s "' .. device ..
-                            '" && sketchybar --set /volume.device\\.*/ label.color=' .. colors.status.muted ..
+                        click_script = 'SwitchAudioSource -s ' .. shell_quote(device) ..
+                            ' && sketchybar --set /volume.device\\.*/ label.color=' .. colors.status.muted ..
                             ' --set $NAME label.color=' .. colors.status.text
 
                     })

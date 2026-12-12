@@ -5,375 +5,189 @@ Provides color-coded logging functionality completely separate from profiling.
 -- @module logger
 local logger = {}
 
--- Load settings
 local settings = require("settings")
 local config = settings.logger
 
--- ANSI Color codes for different log types
-local colors = {
-    -- Standard logs (subtle)
+local ansi = {
     STANDARD = "\27[37m",      -- Light gray
     CONFIG = "\27[36m",        -- Cyan
     STARTUP = "\27[38;5;214m", -- Orange
-    -- System logs
     ERROR = "\27[91m",         -- Bright red
     WARNING = "\27[93m",       -- Bright yellow
     SUCCESS = "\27[32m",       -- Green
     INFO = "\27[94m",          -- Blue
     DEBUG = "\27[90m",         -- Dark gray
     TRACE = "\27[2m\27[90m",   -- Dim dark gray
-
-    -- Special
-    RESET = "\27[0m", -- Reset color
-    BOLD = "\27[1m",  -- Bold
-    DIM = "\27[2m"    -- Dim
+    RESET = "\27[0m",
+    BOLD = "\27[1m",
+    DIM = "\27[2m"
 }
 
--- Color helper functions
+-- Both switches are read once: neither changes while the bar runs, and the
+-- window strip logs on every window event.
+local use_color = os.getenv("NO_COLOR") ~= "1"
+
+-- sketchybarrc sets SKETCHYBAR_DEBUG as a Lua global; the environment variable
+-- of the same name works too. Logging stays on unless one of them is 0 or false.
+local function debug_enabled()
+    local value = rawget(_G, "SKETCHYBAR_DEBUG")
+    if value == nil then value = os.getenv("SKETCHYBAR_DEBUG") end
+    value = tostring(value)
+    return value ~= "0" and value ~= "false"
+end
+local enabled = debug_enabled()
+
 local function colorize(color, text, bold)
-    if os.getenv("NO_COLOR") == "1" then
-        return text
-    end
-    local prefix = bold and (colors.BOLD .. color) or color
-    return prefix .. text .. colors.RESET
+    if not use_color then return text end
+    return (bold and (ansi.BOLD .. color) or color) .. text .. ansi.RESET
 end
 
--- Check if debug mode is enabled
-local function is_debug_enabled()
-    local debug_mode = os.getenv("SKETCHYBAR_DEBUG")
-    return debug_mode ~= "0" and debug_mode ~= "false"
+-- File name and function name of one stack frame.
+local function describe_frame(info)
+    local source = info.source or "unknown"
+    if source:sub(1, 1) == "@" then source = source:sub(2) end
+
+    local filename = source:match("^=%((.+)%)$")
+        or source:match("/([^/]+)$") or source:match("([^/]+)$") or source
+
+    local method = info.name
+        or (info.what == "main" and "main")
+        or (info.what == "C" and "C")
+        or "anonymous"
+    return filename, method
 end
 
--- Get detailed call site information
+local FRAMEWORK_METHODS = { pcall = true, nonpromisecb = true, promise = true, fire = true, finish = true }
+
+-- Level 4 is the caller of the public logging function: this function, then
+-- log_message, then logger.<level>, then the caller.
+local CALLER_LEVEL = 4
+
+-- Where the log call was made. With show_all_levels the method also carries
+-- the frames above the caller, one per line.
 local function get_call_site_info(trace_levels, show_all_levels)
     trace_levels = trace_levels or 0
-    show_all_levels = show_all_levels or false
+    local result = { filename = "unknown", line = 0, method = "unknown" }
 
     if not show_all_levels then
-        -- Original behavior - just get the nth level
-        local info = debug.getinfo(4 + trace_levels, "Snl")
-        local result = {
-            filename = "unknown",
-            line = 0,
-            method = "unknown"
-        }
-
+        local info = debug.getinfo(CALLER_LEVEL + trace_levels, "Snl")
         if info then
-            -- Extract filename with extension
-            if info.source then
-                local source = info.source
-                if source:sub(1, 1) == "@" then
-                    source = source:sub(2) -- Remove @ prefix
-                end
-
-                -- Handle different source types
-                if source:match("^=%(.+%)$") then
-                    result.filename = source:match("^=%((.+)%)$") -- Extract content from =(...)
-                else
-                    -- Keep full filename with extension
-                    local filename = source:match("/([^/]+)$") or source:match("([^/]+)$") or source
-                    result.filename = filename
-                end
-            end
-
-            -- Get line number
+            result.filename, result.method = describe_frame(info)
             result.line = info.currentline or 0
-
-            -- Get method/function name
-            if info.name then
-                result.method = info.name
-            elseif info.what == "main" then
-                result.method = "main"
-            elseif info.what == "C" then
-                result.method = "C"
-            else
-                result.method = "anonymous"
-            end
         end
-
         return result
-    else
-        -- New behavior - concatenate all levels from 4 to 4+trace_levels
-        local call_chain = {}
-        local primary_result = {
-            filename = "unknown",
-            line = 0,
-            method = "unknown"
-        }
-
-        for level = 4, 4 + trace_levels do
-            local info = debug.getinfo(level, "Snl")
-            if not info then
-                break
-            end
-
-            local filename = "unknown"
-            local method_name = "unknown"
-            local line_num = info.currentline or 0
-
-            -- Extract filename
-            if info.source then
-                local source = info.source
-                if source:sub(1, 1) == "@" then
-                    source = source:sub(2) -- Remove @ prefix
-                end
-
-                if source:match("^=%(.+%)$") then
-                    filename = source:match("^=%((.+)%)$") -- Extract content from =(...)
-                else
-                    local fn = source:match("/([^/]+)$") or source:match("([^/]+)$") or source
-                    filename = fn
-                end
-            end
-
-            -- Get method name
-            if info.name then
-                method_name = info.name
-            elseif info.what == "main" then
-                method_name = "main"
-            elseif info.what == "C" then
-                method_name = "C"
-            else
-                method_name = "anonymous"
-            end
-
-            -- Store the first (closest) call info as primary
-            if level == 4 then
-                primary_result.filename = filename
-                primary_result.line = line_num
-                primary_result.method = method_name
-            end
-
-            -- Skip repetitive framework calls but keep important ones
-            local is_framework_noise = (filename == "deferred.lua" and
-                    (method_name == "pcall" or
-                        method_name == "nonpromisecb" or
-                        method_name == "promise" or
-                        method_name == "fire" or
-                        method_name == "finish")) or
-                (filename == "=[C]" and method_name == "pcall")
-
-            -- Always include spaces.lua calls and non-repetitive calls
-            local should_include = filename == "spaces.lua" or
-                not is_framework_noise or
-                level == 4 or   -- Always include first level
-                #call_chain < 3 -- Include first few levels for context
-
-            if should_include then
-                -- Add full location info to call chain
-                local location_info = string.format("[%s:%d@%s]", filename, line_num, method_name)
-                table.insert(call_chain, location_info)
-            end
-        end
-
-        -- Format call chain with line breaks for readability
-        if #call_chain > 1 then
-            local formatted_chain = {}
-            for i, location in ipairs(call_chain) do
-                if i == 1 then
-                    -- First line (current call) - just the method name for consistency with single-line format
-                    table.insert(formatted_chain, primary_result.method)
-                else
-                    -- Subsequent lines with indentation and arrow, showing full location
-                    table.insert(formatted_chain, "  " .. string.rep("  ", i - 2) .. "└─ " .. location)
-                end
-            end
-            primary_result.method = table.concat(formatted_chain, "\n")
-        else
-            primary_result.method = primary_result.method or "unknown"
-        end
-
-        return primary_result
     end
-end
 
--- Base logging function
-local function log_message(level, message, color_func, icon, trace_levels, show_all_levels)
-    if is_debug_enabled() then
-        local call_info = get_call_site_info(trace_levels, show_all_levels)
-
-        -- Get current timestamp with milliseconds
-        local time = os.time()
-        local ms = math.floor((os.clock() * 1000) % 1000)
-        local timestamp = os.date("[%H:%M:%S", time) .. string.format(".%03d]", ms)
-
-        -- Handle method name - extract call stack if multiline
-        local method_name = call_info.method
-        local call_stack = ""
-        local is_multiline = string.find(method_name, "\n") ~= nil
-
-        if is_multiline then
-            -- Split method name into first line and call stack
-            local lines = {}
-            for line in method_name:gmatch("[^\n]+") do
-                table.insert(lines, line)
-            end
-            method_name = lines[1] or "unknown"
-
-            -- Build call stack with proper padding
-            if #lines > 1 then
-                local stack_lines = {}
-                for i = 2, #lines do
-                    -- Add timestamp padding to align with main message
-                    local padding = string.rep(" ", string.len(timestamp) + 1)
-                    table.insert(stack_lines, padding .. lines[i])
-                end
-                call_stack = "\n" .. table.concat(stack_lines, "\n")
-            end
-        end
-
-        if string.len(method_name) > 25 then
-            method_name = string.sub(method_name, 1, 22) .. "..."
-        end
-
-        local location_info = string.format("[%s:%d@%s]", call_info.filename, call_info.line, method_name)
-
-        -- Pad location info to consistent width
-        local padded_location = string.format("%-" .. config.location_width .. "s", location_info)
-
-        local prefixed_message = timestamp .. " " .. padded_location .. " " .. message
-        local colored_entry = color_func and color_func(prefixed_message) or prefixed_message
-        local colored_call_stack = color_func and color_func(call_stack) or call_stack
-        print(icon .. " " .. colored_entry .. colored_call_stack)
-    end
-end
-
---- Public logging methods with automatic coloring and distinct icons
-logger.standard = function(message, trace_levels, show_all_levels)
-    log_message(nil, message, function(text)
-        return colorize(colors.STANDARD, text)
-    end, "➡️", trace_levels, show_all_levels)
-end
-
-logger.config = function(message, trace_levels, show_all_levels)
-    log_message(nil, message, function(text)
-        return colorize(colors.CONFIG, text)
-    end, "⚙️", trace_levels, show_all_levels)
-end
-
-logger.startup = function(message, trace_levels, show_all_levels)
-    log_message(nil, message, function(text)
-        return colorize(colors.STARTUP, text, true)
-    end, "🚀", trace_levels, show_all_levels)
-end
-
-logger.success = function(message, trace_levels, show_all_levels)
-    log_message(nil, message, function(text)
-        return colorize(colors.SUCCESS, text, true)
-    end, "✅", trace_levels, show_all_levels)
-end
-
-logger.error = function(message, trace_levels, show_all_levels)
-    log_message(nil, message, function(text)
-        return colorize(colors.ERROR, text, true)
-    end, "❌", trace_levels, show_all_levels)
-end
-
-logger.warning = function(message, trace_levels, show_all_levels)
-    log_message(nil, message, function(text)
-        return colorize(colors.WARNING, text)
-    end, "⚠️", trace_levels, show_all_levels)
-end
-
-logger.info = function(message, trace_levels, show_all_levels)
-    log_message(nil, message, function(text)
-        return colorize(colors.INFO, text)
-    end, "ℹ️", trace_levels, show_all_levels)
-end
-
-logger.debug = function(message, trace_levels, show_all_levels)
-    log_message(nil, message, function(text)
-        return colorize(colors.DEBUG, text)
-    end, "🐛", trace_levels, show_all_levels)
-end
-
-logger.dim = function(message, trace_levels, show_all_levels)
-    log_message(nil, message, function(text)
-        return colorize(colors.DIM, text)
-    end, "💭", trace_levels, show_all_levels)
-end
-
-logger.trace = function(message, trace_levels, show_all_levels)
-    log_message(nil, message, function(text)
-        return colorize(colors.TRACE, text)
-    end, "🔍", trace_levels, show_all_levels)
-end
-
--- Get full stack trace
-local function get_stack_trace(skip_levels)
-    skip_levels = skip_levels or 0
-    local stack = {}
-    local level = 2 + skip_levels -- Skip this function and the calling function
-
-    while true do
+    local call_chain = {}
+    for level = CALLER_LEVEL, CALLER_LEVEL + trace_levels do
         local info = debug.getinfo(level, "Snl")
-        if not info then
-            break
-        end
+        if not info then break end
 
-        local source = info.source or "unknown"
-        if source:sub(1, 1) == "@" then
-            source = source:sub(2) -- Remove @ prefix
-        end
-
-        local filename = source:match("/([^/]+)$") or source:match("([^/]+)$") or source
+        local filename, method = describe_frame(info)
         local line = info.currentline or 0
-        local name = info.name or (info.what == "main" and "main" or "anonymous")
-
-        table.insert(stack, string.format("  %d. %s:%d in %s()", level - 1, filename, line, name))
-        level = level + 1
-
-        -- Limit stack depth to prevent spam
-        if level > 20 then
-            break
+        if level == CALLER_LEVEL then
+            result.filename, result.line, result.method = filename, line, method
         end
+
+        -- The promise library's own frames repeat on every chain; keep the
+        -- first few for context and drop the rest.
+        local is_framework_noise = (filename == "deferred.lua" and FRAMEWORK_METHODS[method])
+            or (filename == "=[C]" and method == "pcall")
+        if filename == "spaces.lua" or not is_framework_noise
+            or level == CALLER_LEVEL or #call_chain < 3 then
+            table.insert(call_chain, string.format("[%s:%d@%s]", filename, line, method))
+        end
+    end
+
+    if #call_chain > 1 then
+        local lines = { result.method }
+        for i = 2, #call_chain do
+            table.insert(lines, "  " .. string.rep("  ", i - 2) .. "└─ " .. call_chain[i])
+        end
+        result.method = table.concat(lines, "\n")
+    end
+    return result
+end
+
+local function log_message(message, paint, icon, trace_levels, show_all_levels)
+    if not enabled then return end
+
+    local call_info = get_call_site_info(trace_levels, show_all_levels)
+    local timestamp = os.date("[%H:%M:%S]")
+
+    -- A multi-line method is the caller followed by its call stack.
+    local lines = {}
+    for line in call_info.method:gmatch("[^\n]+") do
+        table.insert(lines, line)
+    end
+    local method_name = lines[1] or "unknown"
+    local call_stack = ""
+    if #lines > 1 then
+        local padding = string.rep(" ", #timestamp + 1)
+        local stack_lines = {}
+        for i = 2, #lines do
+            table.insert(stack_lines, padding .. lines[i])
+        end
+        call_stack = "\n" .. table.concat(stack_lines, "\n")
+    end
+
+    if #method_name > 25 then
+        method_name = method_name:sub(1, 22) .. "..."
+    end
+
+    local location = string.format("[%s:%d@%s]", call_info.filename, call_info.line, method_name)
+    local padded_location = string.format("%-" .. config.location_width .. "s", location)
+    print(icon .. " " .. paint(timestamp .. " " .. padded_location .. " " .. message) .. paint(call_stack))
+end
+
+local LEVELS = {
+    standard = { color = ansi.STANDARD, icon = "➡️" },
+    config = { color = ansi.CONFIG, icon = "⚙️" },
+    startup = { color = ansi.STARTUP, bold = true, icon = "🚀" },
+    success = { color = ansi.SUCCESS, bold = true, icon = "✅" },
+    error = { color = ansi.ERROR, bold = true, icon = "❌" },
+    warning = { color = ansi.WARNING, icon = "⚠️" },
+    info = { color = ansi.INFO, icon = "ℹ️" },
+    debug = { color = ansi.DEBUG, icon = "🐛" },
+    dim = { color = ansi.DIM, icon = "💭" },
+    trace = { color = ansi.TRACE, icon = "🔍" }
+}
+
+-- logger.<level>(message, trace_levels, show_all_levels) prints a line;
+-- logger.colors.<level>(text) only colors a string.
+logger.colors = {}
+for name, level in pairs(LEVELS) do
+    local function paint(text)
+        return colorize(level.color, text, level.bold)
+    end
+    logger.colors[name] = paint
+    logger[name] = function(message, trace_levels, show_all_levels)
+        log_message(message, paint, level.icon, trace_levels, show_all_levels)
+    end
+end
+
+local function get_stack_trace(skip_levels)
+    local stack = {}
+    local level = 2 + (skip_levels or 0) -- skip this function and its caller
+
+    -- Capped at 20 frames to keep a runaway recursion readable.
+    while level <= 20 do
+        local info = debug.getinfo(level, "Snl")
+        if not info then break end
+
+        local filename = describe_frame(info)
+        local name = info.name or (info.what == "main" and "main" or "anonymous")
+        table.insert(stack, string.format("  %d. %s:%d in %s()", level - 1, filename, info.currentline or 0, name))
+        level = level + 1
     end
 
     return table.concat(stack, "\n")
 end
 
--- Log error with full stack trace
 logger.error_with_stack = function(message)
-    if is_debug_enabled() then
-        local stack_trace = get_stack_trace(1)
-        log_message(nil, message .. "\nStack trace:\n" .. stack_trace, function(text)
-            return colorize(colors.ERROR, text, true)
-        end, "💥")
-    end
+    if not enabled then return end
+    local stack_trace = get_stack_trace(1)
+    log_message(message .. "\nStack trace:\n" .. stack_trace, logger.colors.error, "💥")
 end
-
--- Color helper functions for direct use
-logger.colors = {
-    standard = function(text)
-        return colorize(colors.STANDARD, text)
-    end,
-    config = function(text)
-        return colorize(colors.CONFIG, text)
-    end,
-    startup = function(text)
-        return colorize(colors.STARTUP, text, true)
-    end,
-    success = function(text)
-        return colorize(colors.SUCCESS, text, true)
-    end,
-    error = function(text)
-        return colorize(colors.ERROR, text, true)
-    end,
-    warning = function(text)
-        return colorize(colors.WARNING, text)
-    end,
-    info = function(text)
-        return colorize(colors.INFO, text)
-    end,
-    debug = function(text)
-        return colorize(colors.DEBUG, text)
-    end,
-    dim = function(text)
-        return colorize(colors.DIM, text)
-    end,
-    trace = function(text)
-        return colorize(colors.TRACE, text)
-    end
-}
 
 return logger

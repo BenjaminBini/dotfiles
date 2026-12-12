@@ -1,19 +1,8 @@
 local colors = require("colors")
-local icons = require("icons")
 
 return {
     paddings = 3,
     group_paddings = 6,
-    modes = {
-        main = {
-            icon = icons.rebel,
-            color = colors.rainbow[1]
-        },
-        service = {
-            icon = icons.nuke,
-            color = 0xffff9e64
-        }
-    },
     bar = {
         height = 36,
         padding = {
@@ -27,28 +16,10 @@ return {
     },
     items = {
         height = 26,
-        gap = 5,
-        padding = {
-            right = 12,
-            left = 343,
-            top = 0,
-            bottom = 0
-        },
-        default_color = function(workspace)
-            return colors.rainbow[workspace + 1]
-        end,
-        highlight_color = function(workspace)
-            return colors.white
-        end,
-        colors = {
-            background = colors.bg1
-        },
         corner_radius = 0
     },
 
     workspace = {
-        number_width = 28,
-        group_margin = 6,
         -- Thickness of the focused app's stripe. Keep it even and at least
         -- bar.border_width: it sits on the bar's top edge and covers the
         -- border there.
@@ -67,7 +38,6 @@ return {
             ["T3 Code (Nightly)"] = "T3 Code",
             ["Google Chrome"] = "Chrome"
         },
-        inactive_alpha = 0.82,
         app_icon = {
             family = "sketchybar-app-font",
             style = "Regular",

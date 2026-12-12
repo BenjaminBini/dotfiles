@@ -1,119 +1,49 @@
-local icons = require("icons")
-local colors = require("colors")
 local settings = require("settings")
+local meter = require("items.widgets.meter")
 
-local battery = sbar.add("item", "widgets.battery", {
-    position = "right",
-    icon = {
-        font = {
-            family = settings.font.numbers,
-            size = 19.0
-        }
-    },
-    label = {
-        font = {
-            family = settings.font.numbers,
-        }
-    },
-    update_freq = 180,
-    popup = {
-        align = "center"
-    }
-})
+local WARN, ALERT = 40, 20
 
-local remaining_time = sbar.add("item", {
-    position = "popup." .. battery.name,
-    icon = {
-        string = "Time remaining:",
-        width = 100,
-        align = "left"
-    },
-    label = {
-        string = "??:??h",
-        width = 100,
-        align = "right"
-    }
-})
-
-battery:subscribe({"routine", "power_source_change", "system_woke"}, function()
-    sbar.exec("pmset -g batt", function(batt_info)
-        local icon = "!"
-        local label = "?"
-
-        local found, _, charge = batt_info:find("(%d+)%%")
-        if found then
-            charge = tonumber(charge)
-            label = charge .. "%"
-        end
-
-        local color = colors.status.muted
-        local label_color = colors.status.text
-        local charging, _, _ = batt_info:find("AC Power")
-
-        if charging then
-            icon = icons.battery.charging
-            color = colors.status.text
-        else
-            if found and charge > 80 then
-                icon = icons.battery._100
-            elseif found and charge > 60 then
-                icon = icons.battery._75
-            elseif found and charge > 40 then
-                icon = icons.battery._50
-            elseif found and charge > 20 then
-                icon = icons.battery._25
-                color, label_color = colors.status.warn, colors.status.warn
-            else
-                icon = icons.battery._0
-                color, label_color = colors.status.alert, colors.status.alert
-            end
-        end
-
-        local lead = ""
-        if found and charge < 10 then
-            lead = "0"
-        end
-
-        battery:set({
-            icon = {
-                string = icon,
-                color = color
-            },
-            label = {
-                string = lead .. label,
-                color = label_color
-            }
-        })
-    end)
-end)
-
-battery:subscribe("mouse.clicked", function(env)
-    local drawing = battery:query().popup.drawing
-    battery:set({
-        popup = {
-            drawing = "toggle"
-        }
-    })
-
-    if drawing == "off" then
-        sbar.exec("pmset -g batt", function(batt_info)
-            local found, _, remaining = batt_info:find(" (%d+:%d+) remaining")
-            local label = found and remaining .. "h" or "No estimate"
-            remaining_time:set({
-                label = label
-            })
-        end)
-    end
-end)
-
-sbar.add("bracket", "widgets.battery.bracket", {battery.name}, {
-    background = {
-        drawing = false,
-        border_width = 0
-    }
-})
+local level = meter.level("widgets.battery.level", 28)
+local battery = meter.stack("widgets.battery", "BAT", 34)
+battery:set({ update_freq = 180 })
 
 sbar.add("item", "widgets.battery.padding", {
     position = "right",
     width = settings.group_paddings
 })
+
+local source_row = meter.row(battery, "power")
+local remaining_row = meter.row(battery, "remaining")
+
+local function refresh()
+    sbar.exec("pmset -g batt", function(batt_info)
+        batt_info = tostring(batt_info)
+        local charge = tonumber(batt_info:match("(%d+)%%"))
+        local on_ac = batt_info:find("AC Power") ~= nil
+
+        local state = "normal"
+        if not on_ac and (not charge or charge <= ALERT) then
+            state = "alert"
+        elseif not on_ac and charge <= WARN then
+            state = "warn"
+        end
+        local text_color, line_color = meter.palette(state)
+
+        battery:set({
+            -- The name says where the power comes from.
+            icon = { string = on_ac and "AC" or "BAT" },
+            label = { string = charge and (charge .. "%") or "?%", color = text_color }
+        })
+        level:set({ slider = { percentage = charge or 0, highlight_color = line_color } })
+
+        -- A full battery on the adapter reports 0:00, which is not an estimate.
+        local remaining = batt_info:match(" (%d+:%d+) remaining")
+        if remaining == "0:00" then remaining = nil end
+        source_row:set({ label = { string = on_ac and "adapter" or "battery" } })
+        remaining_row:set({ label = { string = remaining and (remaining .. " h") or "no estimate" } })
+    end)
+end
+
+battery:subscribe({ "routine", "forced", "power_source_change", "system_woke" }, refresh)
+
+meter.popup(battery, { battery, level }, nil, refresh)
