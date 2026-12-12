@@ -7,3 +7,8 @@ excalidraw.log
 *.zwc
 .DS_Store
 .devswarm-temp/
+zsh/.zsh_history
+zsh/.zsh_secrets
+zsh/.zcompdump*
+.history/
+*.bak

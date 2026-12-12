@@ -172,9 +172,6 @@ alias sbs="brew services start sketchybar"
 alias sbst="brew services stop sketchybar"
 
 # SSH
-alias sv124st="sshpass -psully124st ssh root@sv124st.sully-group.fr"
-alias sv132st="sshpass -psully132st ssh root@sv132st.sully-group.fr"
-alias vm19016="sshpass -psully19016st ssh root@vm19016.sully-group.fr"
 alias vm23042="ssh -i ~/.ssh/vm23042 sully@vm23042.sully-group.fr"
 
 # Tmux
