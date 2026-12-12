@@ -149,6 +149,7 @@ return {
     app_icon_colors = {
         ["1Password"] = to0xAARRGGBB("#3B66BC"),
         ["Activity Monitor"] = to0xAARRGGBB("#34C759"),
+        ["AlDente"] = to0xAARRGGBB("#E6E04A"),
         ["AppCleaner"] = to0xAARRGGBB("#D9A441"),
         ["Arc"] = to0xAARRGGBB("#FC5B5B"),
         ["BetterMouse"] = to0xAARRGGBB("#8FA6C8"),
@@ -199,6 +200,7 @@ return {
         ["Spotify"] = to0xAARRGGBB("#1DB954"),
         ["Stream Deck"] = to0xAARRGGBB("#C7CBD1"),
         ["System Settings"] = to0xAARRGGBB("#AAB2BD"),
+        ["Taphouse"] = to0xAARRGGBB("#F0954A"),
         ["Terminal"] = to0xAARRGGBB("#C7CBD1"),
         ["Wispr Flow"] = to0xAARRGGBB("#C7CBD1"),
         ["XQuartz"] = to0xAARRGGBB("#F28A1E"),

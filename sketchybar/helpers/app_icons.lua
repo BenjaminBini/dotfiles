@@ -352,7 +352,6 @@ return {
 	[ [[Home Assistant]] ] = ":home_assistant:",
 	[ [[brew-browser]] ] = ":homebrew:",
 	[ [[WailBrew]] ] = ":homebrew:",
-	[ [[TapHouse]] ] = ":homebrew:",
 	[ [[Cork]] ] = ":homebrew:",
 	[ [[Homebrew]] ] = ":homebrew:",
 	[ [[Brewer X]] ] = ":homebrew:",
@@ -1015,4 +1014,8 @@ return {
 	["Stream Deck"] = ":stream_deck:",
 	["Elgato Stream Deck"] = ":stream_deck:",
 	["XQuartz"] = ":xquartz:",
+	["AlDente"] = ":aldente:",
+	["AlDente Pro"] = ":aldente:",
+	["Taphouse"] = ":taphouse:",
+	["TapHouse"] = ":taphouse:",
 }
