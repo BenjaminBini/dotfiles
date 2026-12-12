@@ -18,7 +18,10 @@ sbar.begin_config()
 require("bar")
 require("default")
 require("items")
-sbar.hotload(true)
+-- No hotload: it restarts the whole config on any file event in this folder,
+-- and a burst of them (an editor, git, an agent writing files) makes the bar
+-- flicker for as long as it lasts. Reload by hand: sketchybar --reload.
+sbar.hotload(false)
 sbar.end_config()
 logger.info("Synchronous configuration done")
 
