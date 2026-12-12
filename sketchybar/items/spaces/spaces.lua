@@ -5,6 +5,7 @@ local colors = require("colors")
 local logger = require("logger")
 local settings = require("settings")
 local stripe = require("helpers.spaces.stripe")
+local fit = require("helpers.spaces.fit")
 local windows_helper = require("helpers.spaces.windows")
 
 local MINIMUM_APP_COLOR = colors.app_icon_colors["Spotify"]
@@ -99,6 +100,7 @@ end
 local function reconcile_window_items()
     local seen_apps = {}
     local focused_item, last_focused_display_item, last_added = nil, nil, 0
+    local drawn = {}
 
     for _, window_id in ipairs(sorted_window_ids()) do
         local window = windows_by_id[window_id]
@@ -125,9 +127,15 @@ local function reconcile_window_items()
             sbar.set(item_name, { drawing = visible })
             item_drawing[window_id] = visible
         end
+        if visible then
+            table.insert(drawn, { name = item_name, label = window_app_label(window) })
+        end
     end
 
-    return focused_item, last_focused_display_item
+    -- Shorten the strip where it would run under the widgets.
+    local refitted = fit.apply(drawn, focused_item and focused_item.name)
+
+    return focused_item, last_focused_display_item, refitted
 end
 
 -- The window of click seq has the focus: the stripe can follow it.
@@ -211,6 +219,7 @@ local function remove_window_item(window_id)
     item_drawing[window_id] = nil
     item_added[window_id] = nil
     sbar.remove(window_item_name(window_id))
+    fit.forget(window_item_name(window_id))
     logger.info("Removed window " .. window_id .. " (" .. window.app .. ")")
 end
 
@@ -360,9 +369,19 @@ local function setup_observers()
     end)
     start_focus_helper()
 
+    -- The widgets change width too (media appearing, longer values): refit
+    -- now and then, and move the stripe only if the strip changed.
+    observer:set({ update_freq = 5 })
+    observer:subscribe("routine", function()
+        if pending_click ~= nil then return end
+        local focused_item, last_item_name, refitted = reconcile_window_items()
+        if refitted then stripe.place(focused_item, last_item_name, focused_display) end
+    end)
+
     -- Arrangement ids move when displays do, and the items sit on them.
     observer:subscribe("display_change", function()
         bar_helper.invalidate()
+        fit.invalidate()
         return sync_state():next(nil, handle_error)
     end)
 

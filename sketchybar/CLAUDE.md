@@ -53,6 +53,10 @@ which also defines the `hsFocusWindow` global the click scripts call. `display` 
 `helpers/spaces/bar.lua` maps to an arrangement id. Change the JSON shape on one side and you must change the other:
 with no producer running, the strip silently keeps drawing whatever the cache file last held.
 
+When the strip would run under the widgets, `helpers/spaces/fit.lua` shortens it per display: every app's name,
+then only the focused app's name, then icons only. It refits on each window change and every 5 seconds, since the
+widgets change width too.
+
 ## Testing Guidelines
 
 - **Verification Process**:
