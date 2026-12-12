@@ -152,7 +152,7 @@ The script should do this: \(ai.prompt)</string>
 	<key>Default Bookmark Guid</key>
 	<string>9C8850DD-B4FE-4D74-8AB7-F0D0A1CAD004</string>
 	<key>Default Browser Profile Guid</key>
-	<string>102471C3-CB3B-4B8F-A7AA-4416997A1BE9</string>
+	<string>B3C91327-79BB-4170-B6A2-CD929D32907D</string>
 	<key>DimBackgroundWindows</key>
 	<false/>
 	<key>DimInactiveSplitPanes</key>
@@ -33056,6 +33056,10 @@ The script should do this: \(ai.prompt)</string>
 	</data>
 	<key>__WebInspectorPageGroupLevel1__.WebKit2InspectorAttachmentSide</key>
 	<integer>2</integer>
+	<key>com.apple.WebPrivacy.DefaultContentRuleListVersion</key>
+	<string>qrsAAAGhoX68gMF3DI0=</string>
+	<key>com.apple.WebPrivacy.ResourceMonitorURLsVersion</key>
+	<string>qrsAAAGf8zU7oGVPeIw=</string>
 	<key>findMode_iTerm</key>
 	<integer>2</integer>
 	<key>kCPKSelectionViewPreferredModeKey</key>

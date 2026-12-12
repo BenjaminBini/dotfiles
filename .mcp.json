@@ -3,21 +3,11 @@
     "playwright": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest", "--browser", "firefox"],
-      "env": {}
-    },
-    "serena": {
-      "type": "stdio",
-      "command": "uvx",
       "args": [
-        "--from",
-        "git+https://github.com/oraios/serena",
-        "serena",
-        "start-mcp-server",
-        "--context",
-        "ide-assistant",
-        "--project",
-        "dotfiles"
+        "-y",
+        "@playwright/mcp@latest",
+        "--browser",
+        "firefox"
       ],
       "env": {}
     }
