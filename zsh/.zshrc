@@ -22,6 +22,9 @@ source $ZDOTDIR/completion.sh
 
 antigen bundle zsh-users/zsh-completions
 antigen bundle zsh-users/zsh-autosuggestions
+# The default (fg=8, bright black) is the background colour in Solarized Dark,
+# which makes suggestions invisible. Use Solarized base01 instead.
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#586e75'
 
 # Load thefuck
 eval $(thefuck --alias)
