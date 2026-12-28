@@ -133,14 +133,6 @@ alias pgp="java -jar ~/dev/tools/pgptoolgui-0.5.9.3.jar"
 alias htop=btop
 alias top=btop
 
-# Yabai
-alias yab="cat $XDG_CONFIG_HOME/yabai/yabairc"
-alias yabc="code $XDG_CONFIG_HOME/yabai/yabairc"
-alias yablog="tail -qF /tmp/yabai_$USER.err.log /tmp/yabai_$USER.out.log"
-alias yabm="micro $XDG_CONFIG_HOME/yabai/yabairc"
-alias yabrs="yabai --restart-service " 
-alias yabs="yabai --start-service"
-alias yabst="yabai --stop-service "
 
 # ZSHAlias
 alias zac="code $ZDOTDIR/.zsh_aliases"
