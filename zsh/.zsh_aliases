@@ -1,60 +1,3 @@
-# Aerospace
-alias ae="aerospace"
-alias aec="code $XDG_CONFIG_HOME/aerospace/aerospace.toml"
-alias aejd="aerospace join-with down"
-alias aejl="aerospace join-with left"
-alias aejr="aerospace join-with right"
-alias aeju="aerospace join-with up"
-alias aelf="aerospace layout floating"
-alias aelg="aerospace layout tiling floating"
-alias aelht="aerospace layout h_tiles"alias aelt="aerospace layout tiling"
-alias aelha="aerospace layout h_accordion"
-alias aelho="aerospace layout horizontal"
-alias aelta="aerospace layout tiles accordion"
-alias aelva="aerospace layout v_accordion"
-alias aelve="aerospace layout vertical"
-alias aelvh="aerospace layout vertical horizontal"
-alias aelvt="aerospace layout v_tiles"
-alias aelw="aerospace list-windows --json --format %{window-id}%{window-title}%{app-name}%{workspace}%{monitor-id}%{monitor-appkit-nsscreen-screens-id}"
-alias aemd="aerospace move down"
-alias aeml="aerospace move left"
-alias aemmp="aerospace move-node-to-monitor prev --focus-follows-window"
-alias aemmn="aerospace move-node-to-monitor next --focus-follows-window"
-alias aemnml="aerospace move-node-to-monitor left --focus-follows-window"
-alias aemnmr="aerospace move-node-to-monitor right --focus-follows-window"
-alias aemnmu="aerospace move-node-to-monitor up --focus-follows-window"
-alias aemnmd="aerospace move-node-to-monitor down --focus-follows-window"
-alias aemnnws="aerospace move-node-to-workspace s  --focus-follows-window"
-alias aemnw2="aerospace move-node-to-workspace 2  --focus-follows-window"
-alias aemnw3="aerospace move-node-to-workspace 3  --focus-follows-window"
-alias aemnw4="aerospace move-node-to-workspace 4  --focus-follows-window"
-alias aemnw5="aerospace move-node-to-workspace 5  --focus-follows-window"
-alias aemnw6="aerospace move-node-to-workspace 6  --focus-follows-window"
-alias aemr="aerospace move right"
-alias aemu="aerospace move up"
-alias aemw1="aerospace move-node-to-workspace 1  --focus-follows-window"
-alias aemwm="aerospace move-workspace-to-monitor"
-alias aer="aerospace reload-config"
-alias aeo="open -a Aerospace"
-alias aereset="pkill -f 'Aerospace'"
-alias aesp="aerospace split"
-alias aesw1="aerospace summon-workspace 1"
-alias aesw2="aerospace summon-workspace 2"
-alias aesw3="aerospace summon-workspace 3"
-alias aesw4="aerospace summon-workspace 4"
-alias aesw5="aerospace summon-workspace 5"
-alias aesw6="aerospace summon-workspace 6"
-alias aesws="aerospace summon-workspace s"
-alias aew1="aerospace workspace 1"
-alias aew2="aerospace workspace 2"
-alias aew3="aerospace workspace 3"
-alias aew4="aerospace workspace 4"
-alias aew5="aerospace workspace 5"
-alias aew6="aerospace workspace 6"
-alias aews="aerospace workspace s"
-alias alm="aerospace-layout-manager"
-alias aek="pkill -f 'AeroSpace'"
-
 # BAT
 alias cat=bat
 
@@ -153,13 +96,6 @@ alias qs="open -a QSpace\ Pro"
 # Raycast
 alias rao="open -a Raycast" # Open Raycast
 
-# SK
-alias sk="cat $XDG_CONFIG_HOME/skhd/skhdrc"
-alias skc="code $XDG_CONFIG_HOME/skhd/skhdrc"
-alias skm="micro $XDG_CONFIG_HOME/skhd/skhdrc"
-alias sks="skhd --start-service"
-alias skst="skhd --stop-service"
-
 # SketchyBar
 alias sb="sketchybar"
 alias sbc="code $XDG_CONFIG_HOME/sketchybar/"
@@ -190,14 +126,6 @@ alias pgp="java -jar ~/dev/tools/pgptoolgui-0.5.9.3.jar"
 alias htop=btop
 alias top=btop
 
-# Yabai
-alias yab="cat $XDG_CONFIG_HOME/yabai/yabairc"
-alias yabc="code $XDG_CONFIG_HOME/yabai/yabairc"
-alias yablog="tail -qF /tmp/yabai_$USER.err.log /tmp/yabai_$USER.out.log"
-alias yabm="micro $XDG_CONFIG_HOME/yabai/yabairc"
-alias yabrs="yabai --restart-service " 
-alias yabs="yabai --start-service"
-alias yabst="yabai --stop-service "
 
 # ZSHAlias
 alias zac="code $ZDOTDIR/.zsh_aliases"

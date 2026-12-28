@@ -12,3 +12,6 @@ zsh/.zsh_secrets
 zsh/.zcompdump*
 .history/
 *.bak
+omniwm/.backups/
+omniwm/.install-*
+omniwm/omniwm-config.d.luau
