@@ -97,11 +97,6 @@ alias qs="open -a QSpace\ Pro"
 alias rao="open -a Raycast" # Open Raycast
 
 # SK
-alias sk="cat $XDG_CONFIG_HOME/skhd/skhdrc"
-alias skc="code $XDG_CONFIG_HOME/skhd/skhdrc"
-alias skm="micro $XDG_CONFIG_HOME/skhd/skhdrc"
-alias sks="skhd --start-service"
-alias skst="skhd --stop-service"
 
 # SketchyBar
 alias sb="sketchybar"
