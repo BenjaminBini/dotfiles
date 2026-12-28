@@ -96,8 +96,6 @@ alias qs="open -a QSpace\ Pro"
 # Raycast
 alias rao="open -a Raycast" # Open Raycast
 
-# SK
-
 # SketchyBar
 alias sb="sketchybar"
 alias sbc="code $XDG_CONFIG_HOME/sketchybar/"
