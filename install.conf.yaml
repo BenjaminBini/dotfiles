@@ -14,9 +14,6 @@
 
     ~/.config/iterm2/com.googlecode.iterm2.plist: iterm2/com.googlecode.iterm2.plist
 
-    # SketchyBar configuration
-    ~/.config/sketchybar: sketchybar
-
     # Leaderkey configuration
     ~/.config/leaderkey: leaderkey
 
@@ -24,12 +21,7 @@
     ~/.config/starship.toml: starship.toml
 
     # Window management
-    ~/.config/aerospace: aerospace
-    ~/.config/borders: borders
-
-    # Hammerspoon configuration (MJConfigFile default points the app at
-    # ~/.config/hammerspoon/init.lua directly, set via `defaults write`)
-    ~/.config/hammerspoon: hammerspoon
+    ~/.config/omniwm: omniwm
 
     # Other applications
     ~/.config/thefuck: thefuck

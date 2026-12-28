@@ -45,7 +45,7 @@
         {
           "key" : "a",
           "type" : "application",
-          "value" : "/Applications/AeroSpace.app"
+          "value" : "/Applications/OmniWM.app"
         },
         {
           "key" : "k",
@@ -117,19 +117,12 @@
               "key" : "e",
               "label" : "Edit",
               "type" : "command",
-              "value" : "code ~/.config/aerospace/aerospace.toml"
-            },
-            {
-              "iconPath" : "arrow.trianglehead.2.counterclockwise.rotate.90",
-              "key" : "r",
-              "label" : "Reload",
-              "type" : "command",
-              "value" : "aerospace reload-config"
+              "value" : "code ~/.config/omniwm/settings.luau"
             }
           ],
-          "iconPath" : "/Applications/AeroSpace.app",
+          "iconPath" : "/Applications/OmniWM.app",
           "key" : "a",
-          "label" : "Aerospace",
+          "label" : "OmniWM",
           "type" : "group"
         },
         {
@@ -152,11 +145,11 @@
     {
       "actions" : [
         {
-          "iconPath" : "/Applications/AeroSpace.app",
+          "iconPath" : "/Applications/OmniWM.app",
           "key" : "a",
-          "label" : "Kill Aerospace",
+          "label" : "Kill OmniWM",
           "type" : "command",
-          "value" : "pkill -f AeroSpace"
+          "value" : "pkill -f OmniWM"
         },
         {
           "key" : "k",
@@ -172,316 +165,10 @@
     {
       "actions" : [
         {
-          "actions" : [
-            {
-              "iconPath" : "arrowshape.left",
-              "key" : "left",
-              "label" : "Join Left",
-              "type" : "command",
-              "value" : "aerospace join-with left"
-            },
-            {
-              "iconPath" : "arrowshape.down",
-              "key" : "down",
-              "label" : "Join Down",
-              "type" : "command",
-              "value" : "aerospace join-with down"
-            },
-            {
-              "iconPath" : "arrowshape.up",
-              "key" : "up",
-              "label" : "Join Up",
-              "type" : "command",
-              "value" : "aerospace join-with up"
-            },
-            {
-              "iconPath" : "arrowshape.right",
-              "key" : "right",
-              "label" : "Join Right",
-              "type" : "command",
-              "value" : "aerospace join-with right"
-            },
-            {
-              "key" : " ",
-              "label" : "Split H",
-              "type" : "command",
-              "value" : "aerospace spljt horizontal"
-            }
-          ],
-          "iconPath" : "square.split.diagonal.2x2.fill",
-          "key" : "j",
-          "label" : "Join and split",
-          "type" : "group"
-        },
-        {
-          "actions" : [
-            {
-              "iconPath" : "square.grid.3x3",
-              "key" : "t",
-              "label" : "Tiling",
-              "type" : "command",
-              "value" : "aerospace layout tiling"
-            },
-            {
-              "iconPath" : "pip",
-              "key" : "f",
-              "label" : "Floating",
-              "type" : "command",
-              "value" : "aerospace layout floating"
-            },
-            {
-              "iconPath" : "rectangle.split.2x1",
-              "key" : "h",
-              "label" : "Horizontal",
-              "type" : "command",
-              "value" : "aerospace layout horizontal"
-            },
-            {
-              "iconPath" : "rectangle.split.1x2",
-              "key" : "v",
-              "label" : "Vertical",
-              "type" : "command",
-              "value" : "aerospace layout vertical"
-            },
-            {
-              "actions" : [
-                {
-                  "iconPath" : "square.stack.3d.down.right",
-                  "key" : "h",
-                  "label" : "H Accordion",
-                  "type" : "command",
-                  "value" : "aerospace layout h_accordion"
-                },
-                {
-                  "iconPath" : "rectangle.stack",
-                  "key" : "v",
-                  "label" : "V Accordion",
-                  "type" : "command",
-                  "value" : "aerospace layout v_accordion"
-                }
-              ],
-              "iconPath" : "square.stack.3d.down.forward.fill",
-              "key" : "a",
-              "label" : "Accordion Layouts",
-              "type" : "group"
-            },
-            {
-              "actions" : [
-                {
-                  "iconPath" : "rectangle.split.3x1",
-                  "key" : "h",
-                  "label" : "H Tiles",
-                  "type" : "command",
-                  "value" : "aerospace layout h_tiles"
-                },
-                {
-                  "iconPath" : "rectangle.split.1x2",
-                  "key" : "v",
-                  "label" : "V Tiles",
-                  "type" : "command",
-                  "value" : "aerospace layout v_tiles"
-                }
-              ],
-              "iconPath" : "square.grid.3x2",
-              "key" : "i",
-              "label" : "Tiles Layouts",
-              "type" : "group"
-            },
-            {
-              "iconPath" : "rectangle.2.swap",
-              "key" : "x",
-              "label" : "Toggle Vertical / Horizontal",
-              "type" : "command",
-              "value" : "aerospace layout vertical horizontal"
-            }
-          ],
-          "iconPath" : "rectangle.3.group",
-          "key" : "l",
-          "label" : "Layout",
-          "type" : "group"
-        },
-        {
-          "actions" : [
-            {
-              "iconPath" : "1.square",
-              "key" : "d",
-              "label" : "Summon Workspace 1",
-              "type" : "command",
-              "value" : "source users/BenjaminBini/.zshrc  && aerospace summon-workspace d"
-            },
-            {
-              "iconPath" : "2.square",
-              "key" : "f",
-              "label" : "Summon Workspace 2",
-              "type" : "command",
-              "value" : "aerospace summon-workspace f"
-            },
-            {
-              "iconPath" : "3.square",
-              "key" : "s",
-              "label" : "Summon Workspace 3",
-              "type" : "command",
-              "value" : "aerospace summon-workspace s"
-            },
-            {
-              "iconPath" : "4.square",
-              "key" : "m",
-              "label" : "Summon Workspace 4",
-              "type" : "command",
-              "value" : "aerospace summon-workspace m"
-            },
-            {
-              "iconPath" : "5.square",
-              "key" : "t",
-              "label" : "Summon Workspace 5",
-              "type" : "command",
-              "value" : "aerospace summon-workspace t"
-            },
-            {
-              "iconPath" : "5.square",
-              "key" : "v",
-              "label" : "Summon Workspace 5",
-              "type" : "command",
-              "value" : "aerospace summon-workspace v"
-            }
-          ],
-          "iconPath" : "megaphone",
-          "key" : "u",
-          "label" : "Summon Workspace",
-          "type" : "group"
-        },
-        {
-          "iconPath" : "arrow.left",
-          "key" : "left",
-          "label" : "Left",
-          "type" : "command",
-          "value" : "aerospace move left"
-        },
-        {
-          "iconPath" : "arrow.right",
-          "key" : "right",
-          "label" : "Right",
-          "type" : "command",
-          "value" : "aerospace move right"
-        },
-        {
-          "iconPath" : "arrow.up",
-          "key" : "up",
-          "label" : "Up",
-          "type" : "command",
-          "value" : "aerospace move up"
-        },
-        {
-          "iconPath" : "arrow.down",
-          "key" : "down",
-          "label" : "Down",
-          "type" : "command",
-          "value" : "aerospace move down"
-        },
-        {
-          "iconPath" : "chevron.left.square",
-          "key" : "q",
-          "label" : "To Left Monitor",
-          "type" : "command",
-          "value" : "aerospace move-node-to-monitor  --focus-follows-window --wrap-around left"
-        },
-        {
-          "iconPath" : "chevron.down.square",
-          "key" : "s",
-          "label" : "To Down Monitor",
-          "type" : "command",
-          "value" : "aerospace move-node-to-monitor  --focus-follows-window --wrap-around down"
-        },
-        {
-          "iconPath" : "chevron.up.square",
-          "key" : "z",
-          "label" : "To Up Monitor",
-          "type" : "command",
-          "value" : "aerospace move-node-to-monitor  --focus-follows-window --wrap-around up"
-        },
-        {
-          "iconPath" : "chevron.right.square",
-          "key" : "d",
-          "label" : "To Right Monitor",
-          "type" : "command",
-          "value" : "aerospace move-node-to-monitor  --focus-follows-window --wrap-around right"
-        },
-        {
-          "iconPath" : "chevron.forward.square",
           "key" : "a",
-          "label" : "To Next Monitor",
-          "type" : "command",
-          "value" : "aerospace move-node-to-monitor  --focus-follows-window next"
-        },
-        {
-          "iconPath" : "chevron.backward.square",
-          "key" : "e",
-          "label" : "To Prev Monitor",
-          "type" : "command",
-          "value" : "aerospace move-node-to-monitor  --focus-follows-window prev"
-        },
-        {
-          "actions" : [
-            {
-              "iconPath" : "arrow.left.to.line",
-              "key" : "left",
-              "label" : "To Left Monitor",
-              "type" : "command",
-              "value" : "aerospace move-workspace-to-monitor left"
-            },
-            {
-              "iconPath" : "arrow.down.to.line",
-              "key" : "down",
-              "label" : "To Down Monitor",
-              "type" : "command",
-              "value" : "aerospace move-workspace-to-monitor down"
-            },
-            {
-              "iconPath" : "arrow.up.to.line",
-              "key" : "up",
-              "label" : "To Up Monitor",
-              "type" : "command",
-              "value" : "aerospace move-workspace-to-monitor up"
-            },
-            {
-              "iconPath" : "arrow.right.to.line",
-              "key" : "right",
-              "label" : "To Right Monitor",
-              "type" : "command",
-              "value" : "aerospace move-workspace-to-monitor right"
-            },
-            {
-              "iconPath" : "arrow.right.circle",
-              "key" : "n",
-              "label" : "To Next Monitor",
-              "type" : "command",
-              "value" : "aerospace move-workspace-to-monitor next"
-            },
-            {
-              "iconPath" : "arrow.left.circle",
-              "key" : "p",
-              "label" : "To Prev Monitor",
-              "type" : "command",
-              "value" : "aerospace move-workspace-to-monitor  prev"
-            }
-          ],
-          "iconPath" : "chevron.backward.square",
-          "key" : "w",
-          "label" : "Workspace",
-          "type" : "group"
-        }
-      ],
-      "key" : "w",
-      "label" : "Windows",
-      "type" : "group"
-    },
-    {
-      "actions" : [
-        {
-          "key" : "a",
-          "label" : "AeroSpace",
+          "label" : "OmniWM",
           "type" : "url",
-          "value" : "https://nikitabobko.github.io/AeroSpace/commands"
+          "value" : "https://omniwm.app"
         },
         {
           "key" : "s",
