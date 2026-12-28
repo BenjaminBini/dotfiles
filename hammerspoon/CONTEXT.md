@@ -1,6 +1,8 @@
 # Window Management
 
-Hammerspoon config that gives each monitor an optional layout which its windows continuously snap into, plus keyboard commands for focus and movement.
+Hammerspoon config for app shortcuts, window cycling and SketchyBar's window strip.
+
+AeroSpace (`aerospace/aerospace.toml`) owns tiling, workspaces and window moves. The layout engine in `wm.lua` is switched off: `init.lua` never calls `wm.start()` and binds none of its layout, move, float, summon or push-away commands. The terms below that describe those features document the dormant engine.
 
 ## Language
 

@@ -121,102 +121,72 @@ for key, bundleID in pairs(appKeys) do
 end
 -- Overlay sheets: what each non-app shortcut shows on its key (see hyperhint.lua).
 hyperhint.start(appKeys, {
+  -- Digits, arrows and space are bound in aerospace.toml, not here.
+  { key = "0", monitor = "0" },
   { key = "1", monitor = "1" },
   { key = "2", monitor = "2" },
   { key = "3", monitor = "3" },
+  { key = "4", monitor = "4" },
+  { key = "left" }, { key = "right" }, { key = "up" }, { key = "down" },
   { key = "J", monitor = "↓" },
   { key = "K", monitor = "↑" },
   { key = "tab", glyph = "⇄" },
-  { key = "space", monitor = "pointer" },
+  { key = "space", layout = "2-cols" },
   { key = "H", layout = "keyboard" },
   -- Bound in Raycast and BoltAI themselves, not here.
   { key = ",", bundleID = "com.raycast.macos" },
   { key = ";", bundleID = "co.podzim.boltai-mobile-setapp" },
 }, {
+  { key = "0", glyph = "→▭" },
   { key = "1", glyph = "→▭" },
   { key = "2", glyph = "→▭" },
   { key = "3", glyph = "→▭" },
+  { key = "4", glyph = "→▭" },
   { key = "J", glyph = "⇣" },
   { key = "K", glyph = "⇡" },
   { key = "left" }, { key = "right" }, { key = "up" }, { key = "down" },
-  { key = "F", glyph = "◇" },
-  { key = "D", glyph = "⌗" },
-  { key = "space", glyph = "⊘" },
-  { key = "5", layout = "maxed" },
-  { key = "6", layout = "2-cols" },
-  { key = "7", layout = "2-rows" },
-  { key = "8", layout = "grid" },
-  { key = "9", layout = "stacked" },
-  { key = "0", layout = "none" },
-  { key = "L", glyph = "↻" },
+  { key = "space", layout = "2-rows" },
 })
 
--- AZERTY has no unshifted digits, so digit keys are bound by physical keycode.
-local digitKeys = { [1] = 18, [2] = 19, [3] = 20, [5] = 23, [6] = 22, [7] = 26, [8] = 28, [9] = 25, [0] = 29 }
-
--- Focus
-for n = 1, 3 do
-  bind(hyper, digitKeys[n], function() wm.focusMonitor(n) end)
-  bind(hypershift, digitKeys[n], function() wm.moveToMonitor(n) end)
-end
+-- Focus. AeroSpace owns window layout, workspaces and moves (aerospace.toml), so
+-- wm.start(), which enforces wm's own layouts, is deliberately never called.
 bind(hyper, "J", function() wm.cycleFocus(1, hyper) end)
 bind(hyper, "K", function() wm.cycleFocus(-1, hyper) end)
 bind(hyper, "tab", function() wm.cycleFocusAll(1, hyper) end)
 bind(hypershift, "J", function() wm.cycleApp(1, hypershift) end)
 bind(hypershift, "K", function() wm.cycleApp(-1, hypershift) end)
 
--- Move / arrange
-for key, dir in pairs({ left = "west", right = "east", up = "north", down = "south" }) do
-  bind(hypershift, key, function() wm.moveDir(dir) end)
-end
-bind(hypershift, "F", wm.toggleFloat)
-
--- Monitor layout
-bind(hypershift, digitKeys[6], function() wm.setLayout("2-cols") end)
-bind(hypershift, digitKeys[7], function() wm.setLayout("2-rows") end)
-bind(hypershift, digitKeys[8], function() wm.setLayout("grid") end)
-bind(hypershift, digitKeys[9], function() wm.setLayout("stacked") end)
-bind(hypershift, digitKeys[5], function() wm.setLayout("maxed") end)
-bind(hypershift, digitKeys[0], function() wm.setLayout(nil) end)
-bind(hypershift, "L", wm.cycleLayout)
-
--- App-level
-bind(hyper, "space", wm.summon)
-bind(hypershift, "space", wm.pushAway)
-
--- Debug panel
-local debugpanel = require("debugpanel")
-bind(hypershift, "D", debugpanel.toggle)
-
 -- Cheatsheet
 local cheatsheet = require("cheatsheet")
 local sections = {
   { title = "Focus", items = {
     { "hyper A/F/S/M/O/T/V/C/X/Q/W/E/G/P/D/Z", "focus app / cycle its windows" },
-    { "hyper 1/2/3", "focus monitor" },
+    { "hyper 0-4", "go to workspace" },
+    { "hyper F1/F2/F3", "focus monitor" },
+    { "hyper ←/→", "prev / next app in workspace" },
+    { "hyper ↑/↓", "prev / next window of current app" },
+    { "hyper $", "back to last focused window" },
     { "hyper J/K", "next / prev window on monitor" },
     { "hyper tab", "cycle all windows" },
   } },
   { title = "Move", items = {
-    { "h⇧ 1/2/3", "send window to monitor" },
+    { "h⇧ 0-4", "send window to workspace" },
+    { "h⇧ F1/F2/F3", "send window to monitor" },
+    { "h⇧ A/Z/E", "send workspace to monitor 1/2/3" },
     { "h⇧ J/K", "next / prev window of current app (minimized included)" },
-    { "h⇧ ←/→/↑/↓", "swap window with its neighbour in that direction" },
-    { "h⇧ F", "toggle floating" },
+    { "h⇧ ←/→/↑/↓", "move window in that direction" },
   } },
-  { title = "Monitor layout", items = {
-    { "h⇧ 6/7/8/9/5", "2-cols / 2-rows / grid / stacked / maxed" },
-    { "h⇧ 0", "none (free-form)" },
-    { "h⇧ L", "cycle layouts" },
-  } },
-  { title = "App-level", items = {
-    { "hyper space", "summon app to mouse monitor" },
-    { "h⇧ space", "push other apps to next monitor" },
+  { title = "Layout", items = {
+    { "hyper space", "horizontal tiles / accordion" },
+    { "h⇧ space", "vertical tiles / accordion" },
+    { "hyper ↩", "toggle floating" },
+    { "h⇧ ↩", "fullscreen" },
   } },
   { title = "Misc", items = {
     { "hyper ,", "Raycast" },
     { "hyper ;", "Bolt" },
     { "hyper H", "this cheatsheet" },
-    { "h⇧ D", "window state debug panel" },
+    { "h⇧ esc", "reload AeroSpace and SketchyBar" },
     { "⌘⌃ R", "reload Hammerspoon" },
   } },
 }
@@ -228,6 +198,5 @@ hyperkey.start()
 modifierdisplay.start()
 recency.start()
 sbwindows.start()
-wm.start()
 
 toast.show("Hammerspoon loaded")
