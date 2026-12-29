@@ -58,6 +58,9 @@ return {
                 solidBlackBackground = false,
                 showAccentHighlights = true,
                 showFloatingWindows = true,
+                position = "overlappingMenuBar",
+                fullWidth = true,
+                windowLevel = "popup",
             },
             island = {
                 fullscreen = "hide",
