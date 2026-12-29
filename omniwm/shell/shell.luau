@@ -1,0 +1,76 @@
+return {
+    profiles = {
+        default = {
+            scheme = "vibrant",
+            center = {
+                "active-window",
+                "hidden-bar",
+            },
+            leading = {
+                "apple-menu",
+                "omniwm",
+                "app-menu",
+                "scratchpads",
+                "workspaces",
+            },
+            trailing = {
+                "media",
+                "notifications",
+                "volume",
+                "wifi",
+                "battery-details",
+                "control-center",
+                "system-stats",
+                "clock",
+            },
+            theme = "wallpaper",
+            widgets = {
+                omniwm = {
+                    iconColor = "#ffffffff",
+                },
+            },
+            priority = {
+                "workspaces",
+                "app-menu",
+                "apple-menu",
+                "clock",
+                "control-center",
+                "omniwm",
+                "hidden-bar",
+                "wifi",
+                "battery-details",
+                "volume",
+                "notifications",
+                "scratchpads",
+                "system-stats",
+                "media",
+                "active-window",
+            },
+            hiddenBar = {
+                enabled = true,
+            },
+            workspaceBar = {
+                fullWidthNotchMode = "off",
+                height = 32,
+                backgroundOpacity = 0,
+                transparentBackground = false,
+                showItemBackgrounds = false,
+                solidBlackBackground = false,
+                showAccentHighlights = true,
+                showFloatingWindows = true,
+            },
+            island = {
+                fullscreen = "hide",
+            },
+        },
+    },
+    hiddenCalendars = {
+        "0A72C9E6-2A5D-487A-B913-9119DC8617A4",
+        "17795577-2F95-415B-8EEF-A4D487DAEC46",
+        "17E5448C-5C28-49DC-8098-7C154CB6A7A3",
+        "501B4CF3-F501-457F-8C58-C3F6CDC7DCC4",
+        "57EB7D32-A757-48F2-8B47-6679BD239D02",
+        "D4383DE7-778D-4E81-9E0C-9200F103B08D",
+        "F451B5A1-E8C3-4450-8686-A667F44E1547",
+    },
+}

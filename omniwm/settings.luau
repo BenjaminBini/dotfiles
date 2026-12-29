@@ -8,62 +8,32 @@ local settings: OmniWMSettings = {
         -- a second set of shortcuts.
         systemHyperTrigger = "Caps Lock",
         hyperKeyModifiers = "Control+Option+Command",
+        animationsEnabled = true,
+        defaultLayoutType = "dwindle",
+        workspaceSwitchWrapAround = true,
+        pausePalettePasteDuringSecureInput = true,
+        showSecureInputExplanation = true,
+        tileSettingsWindow = true,
+        slideWorkspaceSwitches = false,
     },
-    -- The default workspaces, except that 8 and 9 live on the third monitor,
-    -- which has none by default.
+    -- One workspace per monitor.
     workspaces = {
         {
             id = "AD36F001-C57E-41A5-AC1D-DF5249D007F0",
             name = "1",
-            layoutType = "default",
-            monitorAssignment = { type = "main" },
+            layoutType = "dwindle",
+            monitorAssignment = { type = "secondary" },
         },
         {
             id = "454CECD4-5E9D-4ED1-95D7-979D48817F5F",
             name = "2",
-            layoutType = "default",
+            layoutType = "dwindle",
             monitorAssignment = { type = "main" },
         },
         {
             id = "BEB842B5-E894-4791-9FD1-397C3CDD3538",
             name = "3",
-            layoutType = "default",
-            monitorAssignment = { type = "main" },
-        },
-        {
-            id = "248AA883-2261-4D45-943C-79C0E46A232B",
-            name = "4",
-            layoutType = "default",
-            monitorAssignment = { type = "main" },
-        },
-        {
-            id = "8B8C45D6-CE9E-41D9-BD50-BE4989D5E3DE",
-            name = "5",
-            layoutType = "default",
-            monitorAssignment = { type = "main" },
-        },
-        {
-            id = "5953F2BF-A378-4266-91B2-287174C4FA4D",
-            name = "6",
-            layoutType = "default",
-            monitorAssignment = { type = "secondary" },
-        },
-        {
-            id = "A7D5E104-6985-4516-8ED5-07F144F2A33D",
-            name = "7",
-            layoutType = "default",
-            monitorAssignment = { type = "secondary" },
-        },
-        {
-            id = "0E18F6B0-345A-4078-8B21-33641F07A861",
-            name = "8",
-            layoutType = "default",
-            monitorAssignment = { type = "tertiary" },
-        },
-        {
-            id = "8D4D711C-2B2F-4FEC-86BF-FA952037738A",
-            name = "9",
-            layoutType = "default",
+            layoutType = "dwindle",
             monitorAssignment = { type = "tertiary" },
         },
     },
@@ -95,23 +65,25 @@ local settings: OmniWMSettings = {
         { id = "resizeWindowSecondarySpan.shrink", binding = "Hyper+Shift+Minus" },
         { id = "resizeWindowSecondarySpan.grow", binding = "Hyper+Shift+Equal" },
         { id = "toggleWorkspaceLayout", binding = "Hyper+Shift+L" },
+        { id = "toggleScratchpad.1", binding = "Hyper+J" },
+        { id = "assignFocusedWindowToScratchpad.1", binding = "Hyper+Shift+J" },
 
         -- Defaults.
-        { id = "focus.left", binding = "Option+Left Arrow" },
-        { id = "focus.right", binding = "Option+Right Arrow" },
-        { id = "focus.up", binding = "Option+Up Arrow" },
-        { id = "focus.down", binding = "Option+Down Arrow" },
-        { id = "move.left", binding = "Option+Shift+Left Arrow" },
-        { id = "move.right", binding = "Option+Shift+Right Arrow" },
-        { id = "move.up", binding = "Option+Shift+Up Arrow" },
-        { id = "move.down", binding = "Option+Shift+Down Arrow" },
+        { id = "focus.left", binding = "Hyper+Left Arrow" },
+        { id = "focus.right", binding = "Hyper+Right Arrow" },
+        { id = "focus.up", binding = "Hyper+Up Arrow" },
+        { id = "focus.down", binding = "Hyper+Down Arrow" },
+        { id = "move.left", binding = "Hyper+Shift+Left Arrow" },
+        { id = "move.right", binding = "Hyper+Shift+Right Arrow" },
+        { id = "move.up", binding = "Hyper+Shift+Up Arrow" },
+        { id = "move.down", binding = "Hyper+Shift+Down Arrow" },
         { id = "moveColumn.left", binding = "Control+Option+Shift+Left Arrow" },
         { id = "moveColumn.right", binding = "Control+Option+Shift+Right Arrow" },
         { id = "moveWindowToWorkspaceUp", binding = "Control+Option+Shift+Up Arrow" },
         { id = "moveWindowToWorkspaceDown", binding = "Control+Option+Shift+Down Arrow" },
         { id = "moveColumnToWorkspaceUp", binding = "Control+Option+Shift+Page Up" },
         { id = "moveColumnToWorkspaceDown", binding = "Control+Option+Shift+Page Down" },
-        { id = "focusPrevious", binding = "Option+Tab" },
+        { id = "focusPrevious", binding = "Hyper+Delete" },
         { id = "workspaceBackAndForth", binding = "Control+Option+Tab" },
         { id = "focusMonitorNext", binding = "Control+Command+Tab" },
         { id = "focusMonitorLast", binding = "Control+Command+Grave" },
@@ -128,7 +100,7 @@ local settings: OmniWMSettings = {
         { id = "focusColumn.6", binding = "Control+Option+7" },
         { id = "focusColumn.7", binding = "Control+Option+8" },
         { id = "focusColumn.8", binding = "Control+Option+9" },
-        { id = "toggleFullscreen", binding = "Option+Return" },
+        { id = "toggleFullscreen", binding = "Hyper+Return" },
         { id = "toggleColumnTabbed", binding = "Option+T" },
         { id = "toggleContainerFullPrimarySpan", binding = "Option+Shift+F" },
         { id = "expandContainerToAvailablePrimarySpan", binding = "Control+Option+F" },
@@ -138,11 +110,214 @@ local settings: OmniWMSettings = {
         { id = "balanceSizes", binding = "Option+Shift+B" },
         { id = "raiseAllFloatingWindows", binding = "Option+Shift+R" },
         { id = "toggleOverview", binding = "Option+Shift+O" },
-        { id = "toggleQuakeTerminal", binding = "Option+Grave" },
+        { id = "toggleQuakeTerminal", binding = {
+                keyCode = 10,
+                modifiers = 256,
+            } },
         { id = "openCommandPalette", binding = "Control+Option+Space" },
         { id = "openMenuAnywhere", binding = "Control+Option+M" },
         { id = "undo", binding = "Option+Command+Z" },
         { id = "redo", binding = "Option+Shift+Command+Z" },
+    },
+    routing = {
+        arrangements = {
+            {
+                id = "9CAD2A7A-E49F-4E45-A591-D7DCAC681384",
+                monitors = {
+                    {
+                        gridColumn = 0,
+                        gridRow = 0,
+                        monitorDisplayUUID = "953D2016-AFBD-4B84-9B00-81EAAB4F46FE",
+                        monitorName = "P27q-30 (2)",
+                    },
+                    {
+                        gridColumn = 1,
+                        gridRow = 0,
+                        monitorDisplayUUID = "15395789-BFCE-44B3-AE78-04306964C452",
+                        monitorName = "P27q-30 (1)",
+                    },
+                    {
+                        gridColumn = 0,
+                        gridRow = 1,
+                        monitorDisplayUUID = "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+                        monitorName = "Built-in Retina Display",
+                    },
+                },
+            },
+        },
+        mode = "custom",
+    },
+    monitors = {
+        ranking = {
+            {
+                displayUUID = "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+                name = "Built-in Retina Display",
+            },
+            {
+                displayUUID = "953D2016-AFBD-4B84-9B00-81EAAB4F46FE",
+                name = "P27q-30 (2)",
+            },
+            {
+                displayUUID = "15395789-BFCE-44B3-AE78-04306964C452",
+                name = "P27q-30 (1)",
+            },
+        },
+    },
+    appearance = {
+        tabRailMode = "reserved",
+        tabRailPosition = "top",
+        tabRailAppIcons = false,
+    },
+    borders = {
+        width = 2.5,
+        aboveWindows = false,
+        gradient = {
+            direction = "topLeftToBottomRight",
+            enabled = false,
+            ["end"] = {
+                alpha = 1,
+                blue = 0.7,
+                green = 1,
+                red = 0,
+            },
+            start = {
+                alpha = 1,
+                blue = 1,
+                green = 0.4,
+                red = 0,
+            },
+        },
+        glow = {
+            enabled = false,
+            opacity = 0.30000000000000004,
+            radius = 5,
+        },
+        inactiveWindowDimming = {
+            enabled = false,
+        },
+        enabled = true,
+    },
+    workspaceBar = {
+        enabled = true,
+    },
+    statusBar = {
+        enabled = true,
+        showLayout = false,
+        showWorkspaceName = true,
+        useWorkspaceId = true,
+        showAppNames = true,
+        pillStyle = false,
+        showAllMonitors = true,
+        showIcon = true,
+        showStateBadges = false,
+    },
+    niri = {
+        fitToVisibleContainerCount = true,
+        visibleContainerCount = 2,
+        shrinkToFit = true,
+        defaultContainerPrimarySpan = "auto",
+        edgePeekPercent = 0,
+        edgeGaps = false,
+        moveWindowStacksIntoColumn = true,
+        keepSizeOnUnstack = true,
+        containerPrimarySpanPresets = {
+            0.3333333333333333,
+            0.5,
+            0.6666666666666666,
+        },
+    },
+    gaps = {
+        size = 15,
+        outer = {
+            left = 19,
+            right = 18,
+            top = 18,
+            bottom = 19,
+        },
+        fullscreenUsesOuterGaps = true,
+    },
+    -- The top gap starts at the physical edge: 32 for the notch, then the same 18
+    -- as on the other displays.
+    monitorGapOverrides = {
+        {
+            id = "39ED34C9-7458-4BE8-A288-B140C1EC0DE7",
+            monitorDisplayUUID = "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+            monitorName = "Built-in Retina Display",
+            outerGapTop = 50,
+        },
+    },
+    commandPalette = {
+        searchedModes = {
+            "windows",
+            "applications",
+            "commands",
+            "files",
+            "clipboard",
+            "menu",
+        },
+        unifiedSearch = true,
+    },
+    quakeTerminal = {
+        position = "bottom",
+        widthPercent = 100,
+        heightPercent = 35,
+        backgroundBlurRadius = 15,
+        opacity = 0.75,
+        animationDuration = 0,
+        autoHide = true,
+        backgroundEffect = "glassClear",
+        provider = "kitty",
+        enabled = true,
+    },
+    statusMenu = {
+        showControls = true,
+        showControlHelp = true,
+        showMenuItems = true,
+    },
+    hiddenBar = {
+        hiddenBundleIDs = {
+        },
+        nativeMenuBundleIDs = {
+        },
+    },
+    focus = {
+        parkingEdgeMasksEnabled = false,
+        followsWindowToMonitor = true,
+        moveCrossesMonitorAtEdge = true,
+        crossesMonitorAtEdge = true,
+        moveMouseToFocusedWindow = false,
+        followsMouse = false,
+        edgeNavigationEnabled = true,
+    },
+    island = {
+        enabled = false,
+    },
+    windowSwitcher = {
+        enabled = true,
+        showFooter = false,
+        order = "lastUsed",
+    },
+    -- A full-width tile splits into two columns, and a column splits into top and
+    -- bottom: a tile splits side by side only while its width is at least
+    -- height * splitWidthMultiplier. smartSplit would ignore the multiplier.
+    dwindle = {
+        smartSplit = false,
+        splitWidthMultiplier = 1.3,
+    },
+    scratchpads = {
+        autoHide = true,
+    },
+    mouseWarp = {
+        crossingAlignment = "center",
+        constrainToArrangement = true,
+    },
+    gestures = {
+        scrollEnabled = false,
+        windowMoveEnabled = true,
+        windowMoveFingerCount = 3,
+        windowResizeEnabled = true,
+        windowResizeFingerCount = 4,
+        mouseMoveModifier = "off",
     },
 }
 
