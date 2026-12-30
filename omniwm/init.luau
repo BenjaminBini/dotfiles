@@ -1,9 +1,8 @@
 --!strict
--- Two arrangements for the Dwindle workspace you're on:
---   Hyper+Space        one full-size tile, every window a tab
---   Hyper+Shift+Space  two columns with tabs
--- If the workspace is already arranged that way, either shortcut switches to the
--- other one. After opening windows, a press tidies them up first.
+-- Hyper+Space switches the Dwindle workspace you're on between two arrangements:
+--   one full-size tile, every window a tab
+--   two columns with tabs
+-- From any other arrangement, the first press goes to one tile.
 
 type Side = { members: { string }, shown: string? }
 
@@ -93,11 +92,4 @@ omniwm.keymap.set("Hyper+Space", function(ctx: ConfigContext)
     local tree = ctx.dwindle
     if not tree or #tree.nodes == 0 then return end
     if #tree.nodes == 1 then showTwoColumns(tree, ctx.windowId) else showOneTile(tree, ctx.windowId) end
-end, { label = "One tile with tabs", reads = { "dwindle" } })
-
-omniwm.keymap.set("Hyper+Shift+Space", function(ctx: ConfigContext)
-    local tree = ctx.dwindle
-    if not tree or #tree.nodes == 0 then return end
-    local isTwoColumns = #tree.nodes == 3 and hasColumns(tree)
-    if isTwoColumns then showOneTile(tree, ctx.windowId) else showTwoColumns(tree, ctx.windowId) end
-end, { label = "Two columns with tabs", reads = { "dwindle" } })
+end, { label = "Toggle one tile / two columns", reads = { "dwindle" } })

@@ -101,6 +101,7 @@ local settings: OmniWMSettings = {
         { id = "focusColumn.7", binding = "Control+Option+8" },
         { id = "focusColumn.8", binding = "Control+Option+9" },
         { id = "toggleFullscreen", binding = "Hyper+Return" },
+        { id = "toggleFocusedWindowFloating", binding = "Hyper+Shift+Space" },
         { id = "toggleColumnTabbed", binding = "Option+T" },
         { id = "toggleContainerFullPrimarySpan", binding = "Option+Shift+F" },
         { id = "expandContainerToAvailablePrimarySpan", binding = "Control+Option+F" },
