@@ -93,3 +93,24 @@ omniwm.keymap.set("Hyper+Space", function(ctx: ConfigContext)
     if not tree or #tree.nodes == 0 then return end
     if #tree.nodes == 1 then showTwoColumns(tree, ctx.windowId) else showOneTile(tree, ctx.windowId) end
 end, { label = "Toggle one tile / two columns", reads = { "dwindle" } })
+
+-- OmniWM can't read the cursor position, so ask macOS for the ID of the display
+-- under it. A display includes the top edge of its frame, not the bottom one.
+local CURSOR_DISPLAY_ID = [[
+ObjC.import("AppKit")
+const cursor = $.NSEvent.mouseLocation
+const screen = ObjC.unwrap($.NSScreen.screens).find(({ frame: { origin, size } }) =>
+    cursor.x >= origin.x && cursor.x < origin.x + size.width &&
+    cursor.y > origin.y && cursor.y <= origin.y + size.height)
+screen.deviceDescription.objectForKey("NSScreenNumber").js
+]]
+
+omniwm.keymap.set("Hyper+Shift+Return", function(ctx: ConfigContext)
+    local window = ctx.windowId
+    if not window then return end
+    omniwm.launch({ "/usr/bin/osascript", "-l", "JavaScript", "-e", CURSOR_DISPLAY_ID }, function(result)
+        assert(result.code == 0, result.stderr)
+        local display = string.gsub(result.stdout, "%s+$", "")
+        omniwm.dispatch("window", "move-to-workspace", window, { display = display })
+    end)
+end, { label = "Move window to the display with the cursor" })
