@@ -1,0 +1,103 @@
+--!strict
+-- Two arrangements for the Dwindle workspace you're on:
+--   Hyper+Space        one full-size tile, every window a tab
+--   Hyper+Shift+Space  two columns with tabs
+-- If the workspace is already arranged that way, either shortcut switches to the
+-- other one. After opening windows, a press tidies them up first.
+
+type Side = { members: { string }, shown: string? }
+
+-- The windows last seen in the right column, by window ID.
+local wasRight: { [string]: boolean } = {}
+
+local function tile(side: Side, focused: string?): ConfigDwindleNode
+    local active = table.find(side.members, focused or "") or table.find(side.members, side.shown or "") or 1
+    return { kind = "leaf", members = side.members, active = active }
+end
+
+local function add(side: Side, members: { read [number]: string }, active: number)
+    for index, id in members do
+        table.insert(side.members, id)
+        if index == active then side.shown = id end
+    end
+end
+
+local function hasColumns(tree: ConfigDwindleTree): boolean
+    local root = tree.nodes[1]
+    return root.kind == "split" and root.orientation == "horizontal"
+end
+
+-- The windows left and right of the first split. Nodes come in preorder: the
+-- left side ends once its subtree is complete, and the rest is on the right.
+local function columns(tree: ConfigDwindleTree): (Side, Side)
+    local left: Side, right: Side = { members = {} }, { members = {} }
+    local side, pending = left, 1
+    for index, node in tree.nodes do
+        if index == 1 then continue end
+        if node.kind == "split" then
+            pending += 1
+        else
+            add(side, node.members, node.active)
+            pending -= 1
+            if pending == 0 then side = right end
+        end
+    end
+    return left, right
+end
+
+local function allWindows(tree: ConfigDwindleTree): Side
+    local all: Side = { members = {} }
+    for _, node in tree.nodes do
+        if node.kind == "leaf" then add(all, node.members, node.active) end
+    end
+    return all
+end
+
+local function replace(tree: ConfigDwindleTree, nodes: { ConfigDwindleNode })
+    omniwm.dispatch("dwindle", "replace", { workspaceId = tree.workspaceId, revision = tree.revision, nodes = nodes })
+end
+
+local function showOneTile(tree: ConfigDwindleTree, focused: string?)
+    if hasColumns(tree) then
+        local left, right = columns(tree)
+        for _, id in left.members do wasRight[id] = nil end
+        for _, id in right.members do wasRight[id] = true end
+    end
+    replace(tree, { tile(allWindows(tree), focused) })
+end
+
+-- Without two columns to start from, windows return to the column they were
+-- last in. If that leaves one empty, the focused window goes right alone.
+local function showTwoColumns(tree: ConfigDwindleTree, focused: string?)
+    local left: Side, right: Side = { members = {} }, { members = {} }
+    if hasColumns(tree) then
+        left, right = columns(tree)
+    else
+        local all = allWindows(tree).members
+        if #all < 2 then return end
+        for _, id in all do table.insert(if wasRight[id] then right.members else left.members, id) end
+        if #left.members == 0 or #right.members == 0 then
+            left, right = { members = {} }, { members = {} }
+            for _, id in all do table.insert(if id == focused then right.members else left.members, id) end
+            if #right.members == 0 then return end
+        end
+    end
+    replace(tree, {
+        { kind = "split", orientation = "horizontal", ratio = 1 },
+        tile(left, focused),
+        tile(right, focused),
+    })
+end
+
+omniwm.keymap.set("Hyper+Space", function(ctx: ConfigContext)
+    local tree = ctx.dwindle
+    if not tree or #tree.nodes == 0 then return end
+    if #tree.nodes == 1 then showTwoColumns(tree, ctx.windowId) else showOneTile(tree, ctx.windowId) end
+end, { label = "One tile with tabs", reads = { "dwindle" } })
+
+omniwm.keymap.set("Hyper+Shift+Space", function(ctx: ConfigContext)
+    local tree = ctx.dwindle
+    if not tree or #tree.nodes == 0 then return end
+    local isTwoColumns = #tree.nodes == 3 and hasColumns(tree)
+    if isTwoColumns then showOneTile(tree, ctx.windowId) else showTwoColumns(tree, ctx.windowId) end
+end, { label = "Two columns with tabs", reads = { "dwindle" } })
