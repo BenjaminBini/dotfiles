@@ -129,8 +129,7 @@ hyperhint.start(appKeys, {
   { key = "tab", glyph = "⇄" },
   { key = "space", monitor = "pointer" },
   { key = "H", layout = "keyboard" },
-  -- Bound in Raycast and BoltAI themselves, not here.
-  { key = ",", bundleID = "com.raycast.macos" },
+  -- Bound in BoltAI itself, not here.
   { key = ";", bundleID = "co.podzim.boltai-mobile-setapp" },
 }, {
   { key = "1", glyph = "→▭" },
@@ -213,7 +212,6 @@ local sections = {
     { "h⇧ space", "push other apps to next monitor" },
   } },
   { title = "Misc", items = {
-    { "hyper ,", "Raycast" },
     { "hyper ;", "Bolt" },
     { "hyper H", "this cheatsheet" },
     { "h⇧ D", "window state debug panel" },

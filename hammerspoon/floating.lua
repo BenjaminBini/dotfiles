@@ -13,7 +13,6 @@ M.apps = {
   ["com.apple.calculator"] = true,
   ["com.apple.archiveutility"] = true,
   ["org.pqrs.Karabiner-Elements.Settings"] = true,
-  ["com.raycast.macos"] = true,
 }
 
 local function isPictureInPicture(title)
