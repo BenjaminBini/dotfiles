@@ -1,0 +1,22 @@
+#!/bin/sh
+# Clear the npm and uv download caches. Run weekly by
+# launchd/com.user.clean-dev-caches.plist, or by hand.
+#
+# npm's _npx folder is left alone: running MCP servers execute from it.
+# uv is never given --force, so it won't delete entries used by a live uv/uvx.
+
+export PATH="/opt/homebrew/bin:$HOME/.local/bin:/usr/bin:/bin"
+status=0
+
+echo "== $(date '+%Y-%m-%d %H:%M:%S')"
+
+# Terminals use the XDG path (NPM_CONFIG_CACHE); GUI apps use npm's default.
+for dir in "$HOME/Library/Caches/npm" "$HOME/.npm"; do
+  [ -d "$dir/_cacache" ] || continue
+  echo "npm: $dir ($(du -sh "$dir/_cacache" | cut -f1))"
+  npm cache clean --force --cache "$dir" --loglevel=error || status=1
+done
+
+uv cache clean --cache-dir "$HOME/Library/Caches/uv" || status=1
+
+exit $status

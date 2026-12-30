@@ -32,5 +32,13 @@
     # Git configuration
     ~/.config/git/config: .gitconfig
 
+    # Weekly npm/uv cache cleanup
+    ~/.local/bin/clean-dev-caches: bin/clean-dev-caches
+    ~/Library/LaunchAgents/com.user.clean-dev-caches.plist: launchd/com.user.clean-dev-caches.plist
+
 - shell:
     - [git submodule update --init --recursive, Installing submodules]
+    - command: >-
+        launchctl bootout gui/$(id -u)/com.user.clean-dev-caches 2>/dev/null;
+        launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.user.clean-dev-caches.plist
+      description: Scheduling weekly npm/uv cache cleanup
