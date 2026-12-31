@@ -114,3 +114,48 @@ omniwm.keymap.set("Hyper+Shift+Return", function(ctx: ConfigContext)
         omniwm.dispatch("window", "move-to-workspace", window, { display = display })
     end)
 end, { label = "Move window to the display with the cursor" })
+
+-- Hyper+letter brings an app forward, launching it if needed. If the app is
+-- already active, it goes to its least recently used window, so repeated
+-- presses go through all of them.
+-- OmniWM names keys by their position on a US keyboard: the comments give the
+-- letter on AZERTY where it differs.
+local APPS = {
+    Q = "com.apple.ActivityMonitor", -- A
+    C = "com.anthropic.claudefordesktop",
+    E = "com.microsoft.Excel",
+    F = "org.mozilla.nightly",
+    G = "com.DanPristupov.Fork",
+    L = "com.tinyspeck.slackmacgap",
+    Semicolon = "com.tinyspeck.slackmacgap", -- M
+    O = "com.microsoft.Outlook",
+    P = "com.electron.wispr-flow",
+    A = "com.jinghaoshe.qspace.pro", -- Q
+    S = "com.spotify.client",
+    T = "com.googlecode.iterm2",
+    V = "com.microsoft.VSCode",
+    Z = "com.microsoft.Word", -- W
+    X = "com.openai.codex",
+    W = "com.apple.systempreferences", -- Z
+}
+
+local function leastRecentWindow(windows: { read [number]: ConfigWindowRow }, bundleId: string): string?
+    local id: string?, oldest = nil, -1
+    for _, window in windows do
+        if window.bundleId ~= bundleId or window.minimized or window.hiddenReason == "scratchpad" then continue end
+        local rank = window.focusRank or math.huge
+        if rank > oldest then id, oldest = window.id, rank end
+    end
+    return id
+end
+
+for key, bundleId in APPS do
+    omniwm.keymap.set("Hyper+" .. key, function(ctx: ConfigContext)
+        if ctx.bundleId ~= bundleId then
+            omniwm.openApp(bundleId)
+            return
+        end
+        local window = leastRecentWindow(assert(ctx.windows), bundleId)
+        if window and window ~= ctx.windowId then omniwm.dispatch("window", "navigate", window) end
+    end, { label = "Open " .. bundleId, reads = { "windows", "details" } })
+end
