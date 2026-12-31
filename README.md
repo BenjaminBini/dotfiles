@@ -14,7 +14,7 @@ brew install --cask 1password
 
 ## Configure 1Password
 
-When 1Password is installed (with setup.sh):
+When 1Password is installed:
 
 - Launch 1Password app
 - Login
