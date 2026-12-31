@@ -23,6 +23,9 @@
     # Window management
     ~/.config/omniwm: omniwm
 
+    # Terminal
+    ~/.config/kitty/kitty.conf: kitty/kitty.conf
+
     # Other applications
     ~/.config/thefuck: thefuck
 
