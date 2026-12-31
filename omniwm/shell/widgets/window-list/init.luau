@@ -1,6 +1,7 @@
 -- The windows of an app, one per line, with the current one highlighted.
 -- init.luau sets the windowList variable while an app shortcut is held:
 -- display ID, bundle ID and current position, then one title per line.
+-- It is empty when there is nothing to list.
 -- The rest of the time, the display shows OmniWM's focus ribbon.
 
 local renderRibbon = require("@self/ribbon")
@@ -32,7 +33,7 @@ end
 
 function render(ctx)
     local island, list = ctx.data.island, ctx.data.vars.windowList
-    if not island or not list then return renderRibbon(ctx) end
+    if not island or not list or list == "" then return renderRibbon(ctx) end
 
     local lines = string.split(list, "\n")
     local displayId, bundleId, current = lines[1], lines[2], tonumber(lines[3])

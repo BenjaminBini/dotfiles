@@ -105,19 +105,25 @@ const screen = ObjC.unwrap($.NSScreen.screens).find(({ frame: { origin, size } }
 screen.deviceDescription.objectForKey("NSScreenNumber").js
 ]]
 
-omniwm.keymap.set("Hyper+Shift+Return", function(ctx: ConfigContext)
-    local window = ctx.windowId
-    if not window then return end
+local function withCursorDisplay(callback: (display: string) -> ())
     omniwm.launch({ "/usr/bin/osascript", "-l", "JavaScript", "-e", CURSOR_DISPLAY_ID }, function(result)
         assert(result.code == 0, result.stderr)
         local display = string.gsub(result.stdout, "%s+$", "")
+        callback(display)
+    end)
+end
+
+omniwm.keymap.set("Hyper+Shift+Return", function(ctx: ConfigContext)
+    local window = ctx.windowId
+    if not window then return end
+    withCursorDisplay(function(display)
         omniwm.dispatch("window", "move-to-workspace", window, { display = display })
     end)
 end, { label = "Move window to the display with the cursor" })
 
 -- Hyper+letter brings an app forward, launching it if needed. If the app is
 -- already active, it goes to its next window. While Hyper is held, the
--- window-list widget shows the app's windows.
+-- window-list widget shows the app's windows on the display with the cursor.
 -- OmniWM names keys by their position on a US keyboard: the comments give the
 -- letter on AZERTY where it differs.
 local APPS = {
@@ -148,7 +154,10 @@ while ($.CGEventSourceKeyState(1, 79)) delay(0.02)
 ]=]
 local MAX_TITLE_LENGTH = 60
 
-local isListShown = false
+-- From the first shortcut until Hyper is released.
+local isHyperHeld = false
+local listDisplay: string? = nil
+local list: string? = nil
 
 -- In the order they were opened, so the list doesn't move between presses.
 local function windowsOf(bundleId: string, windows: { read [number]: ConfigWindowRow }): { ConfigWindowRow }
@@ -178,16 +187,33 @@ local function listTitle(window: ConfigWindowRow): string
     return if cut then string.sub(title, 1, cut - 1) else title
 end
 
-local function showList(bundleId: string, windows: { ConfigWindowRow }, current: number)
-    local lines = { windows[current].monitor or "", bundleId, tostring(current) }
+local function listText(bundleId: string, windows: { ConfigWindowRow }, current: number): string
+    local lines = { bundleId, tostring(current) }
     for _, window in windows do table.insert(lines, listTitle(window)) end
-    omniwm.dispatch("shell", "set", "windowList", table.concat(lines, "\n"))
-    if isListShown then return end
-    isListShown = true
-    omniwm.launch({ "/usr/bin/osascript", "-l", "JavaScript", "-e", WAIT_FOR_HYPER_RELEASE }, function(result)
-        isListShown = false
-        omniwm.dispatch("shell", "unset", "windowList")
-        assert(result.code == 0, result.stderr)
+    return table.concat(lines, "\n")
+end
+
+-- An empty value hides the list.
+local function updateWidget()
+    local value = if listDisplay and list then listDisplay .. "\n" .. list else ""
+    omniwm.dispatch("shell", "set", "windowList", value)
+end
+
+local function setList(newList: string?)
+    list = newList
+    if isHyperHeld then
+        updateWidget()
+        return
+    end
+    isHyperHeld = true
+    withCursorDisplay(function(display)
+        listDisplay = display
+        updateWidget()
+        omniwm.launch({ "/usr/bin/osascript", "-l", "JavaScript", "-e", WAIT_FOR_HYPER_RELEASE }, function(result)
+            isHyperHeld, listDisplay, list = false, nil, nil
+            updateWidget()
+            assert(result.code == 0, result.stderr)
+        end)
     end)
 end
 
@@ -206,6 +232,6 @@ for key, bundleId in APPS do
             current = focused % math.max(#windows, 1) + 1
             if #windows > 1 then omniwm.dispatch("window", "navigate", windows[current].id) end
         end
-        if #windows > 1 then showList(bundleId, windows, current) end
+        setList(if #windows > 1 then listText(bundleId, windows, current) else nil)
     end, { label = "Open " .. bundleId, reads = { "windows", "details" } })
 end
