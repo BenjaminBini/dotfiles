@@ -3,6 +3,8 @@
 #   Cmd              ←/→ to the line's start/end, ↑/↓ to the command's start/end
 # While text is selected, typing or pasting replaces it, Backspace deletes it,
 # Cmd+C copies it and Cmd+X cuts it. Any other key deselects, then acts as usual.
+# Without a selection, Cmd+Backspace deletes to the line's start.
+# Cmd+Z undoes and Cmd+Shift+Z redoes.
 
 _buffer-start() { CURSOR=0 }
 _buffer-end() { CURSOR=$#BUFFER }
@@ -50,12 +52,20 @@ _selection-replace() { _selection-remove; zle -U -- "$KEYS" }
   bindkey -M selection '^?' _selection-remove
   bindkey -M selection '^H' _selection-remove
   bindkey -M selection '^[[3~' _selection-remove
+  bindkey -M selection '^[^?' _selection-remove # Option+Backspace
+
+  # kitty.conf sends Ctrl+X Backspace for Cmd+Backspace.
+  bindkey '^X^?' backward-kill-line
+  bindkey -M selection '^X^?' _selection-remove
 
   local keymap
   for keymap in main selection; do
     bindkey -M $keymap '^[[99;9u' _selection-copy
     bindkey -M $keymap '^[[120;9u' _selection-cut
   done
+
+  bindkey '^[[122;9u' undo  # Cmd+Z
+  bindkey '^[[122;10u' redo # Cmd+Shift+Z
 
   # Arrows arrive as ESC [ 1 ; <modifier> <A-D>, and Shift adds 1 to the modifier.
   # Selecting uses the built-in widgets (leading dot), because zsh-autosuggestions
