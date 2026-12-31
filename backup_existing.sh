@@ -32,7 +32,6 @@ backup_if_exists "$HOME/.vimrc" "$BACKUP_DIR/home/.vimrc"
 
 # Backup .config directories that will be replaced
 backup_if_exists "$HOME/.config/zsh" "$BACKUP_DIR/config/zsh"
-backup_if_exists "$HOME/.config/sketchybar" "$BACKUP_DIR/config/sketchybar"
 backup_if_exists "$HOME/.config/omniwm" "$BACKUP_DIR/config/omniwm"
 backup_if_exists "$HOME/.config/borders" "$BACKUP_DIR/config/borders"
 backup_if_exists "$HOME/.config/thefuck" "$BACKUP_DIR/config/thefuck"
@@ -84,7 +83,6 @@ restore_if_exists "$BACKUP_DIR/home/.bash_profile" "$HOME/.bash_profile"
 
 # Restore .config directories
 restore_if_exists "$BACKUP_DIR/config/zsh" "$HOME/.config/zsh"
-restore_if_exists "$BACKUP_DIR/config/sketchybar" "$HOME/.config/sketchybar"
 restore_if_exists "$BACKUP_DIR/config/omniwm" "$HOME/.config/omniwm"
 restore_if_exists "$BACKUP_DIR/config/borders" "$HOME/.config/borders"
 restore_if_exists "$BACKUP_DIR/config/thefuck" "$HOME/.config/thefuck"

@@ -1,5 +1,0 @@
-#!/usr/bin/env lua
-
-CONFIG_DIR = os.getenv("HOME") .. "/.config/sketchybar"
-SKETCHYBAR_DEBUG = 1
-require('init')
