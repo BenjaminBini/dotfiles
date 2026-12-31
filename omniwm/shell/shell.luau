@@ -63,6 +63,10 @@ return {
                 windowLevel = "popup",
             },
             island = {
+                root = "window-list",
+                displays = "all",
+                width = 520,
+                height = 640,
                 fullscreen = "hide",
             },
         },

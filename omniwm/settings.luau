@@ -290,8 +290,9 @@ local settings: OmniWMSettings = {
         followsMouse = false,
         edgeNavigationEnabled = true,
     },
+    -- Holds the window-list widget.
     island = {
-        enabled = false,
+        enabled = true,
     },
     windowSwitcher = {
         enabled = true,

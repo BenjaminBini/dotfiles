@@ -116,8 +116,8 @@ omniwm.keymap.set("Hyper+Shift+Return", function(ctx: ConfigContext)
 end, { label = "Move window to the display with the cursor" })
 
 -- Hyper+letter brings an app forward, launching it if needed. If the app is
--- already active, it goes to its least recently used window, so repeated
--- presses go through all of them.
+-- already active, it goes to its next window. While Hyper is held, the
+-- window-list widget shows the app's windows.
 -- OmniWM names keys by their position on a US keyboard: the comments give the
 -- letter on AZERTY where it differs.
 local APPS = {
@@ -139,23 +139,73 @@ local APPS = {
     W = "com.apple.systempreferences", -- Z
 }
 
-local function leastRecentWindow(windows: { read [number]: ConfigWindowRow }, bundleId: string): string?
-    local id: string?, oldest = nil, -1
+-- Caps Lock acts as Hyper by sending F18 (key code 79). OmniWM scripts can't see
+-- it being released, so this script ends when it is.
+local WAIT_FOR_HYPER_RELEASE = [=[
+ObjC.import("CoreGraphics")
+ObjC.bindFunction("CGEventSourceKeyState", ["bool", ["int", "unsigned short"]])
+while ($.CGEventSourceKeyState(1, 79)) delay(0.02)
+]=]
+local MAX_TITLE_LENGTH = 60
+
+local isListShown = false
+
+-- In the order they were opened, so the list doesn't move between presses.
+local function windowsOf(bundleId: string, windows: { read [number]: ConfigWindowRow }): { ConfigWindowRow }
+    local found = {}
     for _, window in windows do
-        if window.bundleId ~= bundleId or window.minimized or window.hiddenReason == "scratchpad" then continue end
-        local rank = window.focusRank or math.huge
-        if rank > oldest then id, oldest = window.id, rank end
+        if window.bundleId == bundleId and not window.minimized and window.hiddenReason ~= "scratchpad" then
+            table.insert(found, window)
+        end
     end
-    return id
+    table.sort(found, function(a, b) return (a.windowNumber or 0) < (b.windowNumber or 0) end)
+    return found
+end
+
+local function lastUsed(windows: { ConfigWindowRow }): number
+    local position, best = 1, math.huge
+    for index, window in windows do
+        local rank = window.focusRank or math.huge
+        if rank < best then position, best = index, rank end
+    end
+    return position
+end
+
+local function listTitle(window: ConfigWindowRow): string
+    local title = string.gsub(window.title or "", "%c", " ")
+    if title == "" then return "Untitled" end
+    local cut = utf8.offset(title, MAX_TITLE_LENGTH + 1)
+    return if cut then string.sub(title, 1, cut - 1) else title
+end
+
+local function showList(bundleId: string, windows: { ConfigWindowRow }, current: number)
+    local lines = { windows[current].monitor or "", bundleId, tostring(current) }
+    for _, window in windows do table.insert(lines, listTitle(window)) end
+    omniwm.dispatch("shell", "set", "windowList", table.concat(lines, "\n"))
+    if isListShown then return end
+    isListShown = true
+    omniwm.launch({ "/usr/bin/osascript", "-l", "JavaScript", "-e", WAIT_FOR_HYPER_RELEASE }, function(result)
+        isListShown = false
+        omniwm.dispatch("shell", "unset", "windowList")
+        assert(result.code == 0, result.stderr)
+    end)
 end
 
 for key, bundleId in APPS do
     omniwm.keymap.set("Hyper+" .. key, function(ctx: ConfigContext)
+        local windows = windowsOf(bundleId, assert(ctx.windows))
+        local current: number
         if ctx.bundleId ~= bundleId then
             omniwm.openApp(bundleId)
-            return
+            current = lastUsed(windows)
+        else
+            local focused = 0
+            for index, window in windows do
+                if window.id == ctx.windowId then focused = index end
+            end
+            current = focused % math.max(#windows, 1) + 1
+            if #windows > 1 then omniwm.dispatch("window", "navigate", windows[current].id) end
         end
-        local window = leastRecentWindow(assert(ctx.windows), bundleId)
-        if window and window ~= ctx.windowId then omniwm.dispatch("window", "navigate", window) end
+        if #windows > 1 then showList(bundleId, windows, current) end
     end, { label = "Open " .. bundleId, reads = { "windows", "details" } })
 end
