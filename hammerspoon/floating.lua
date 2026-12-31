@@ -14,6 +14,7 @@ M.apps = {
   ["com.apple.archiveutility"] = true,
   ["org.pqrs.Karabiner-Elements.Settings"] = true,
   ["com.raycast.macos"] = true,
+  ["com.abueammar.tinycast.beta"] = true,
 }
 
 local function isPictureInPicture(title)
