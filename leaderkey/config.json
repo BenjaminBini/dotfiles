@@ -48,12 +48,6 @@
           "value" : "/Applications/OmniWM.app"
         },
         {
-          "key" : "k",
-          "label" : "SketchyBar",
-          "type" : "command",
-          "value" : "/opt/homebrew/bin/sketchybar"
-        },
-        {
           "key" : "q",
           "type" : "application",
           "value" : "/Applications/QSpace Pro.app"
@@ -150,12 +144,6 @@
           "label" : "Kill OmniWM",
           "type" : "command",
           "value" : "pkill -f OmniWM"
-        },
-        {
-          "key" : "k",
-          "label" : "Kill SketchyBar",
-          "type" : "command",
-          "value" : "pkill -f sketchybar"
         }
       ],
       "key" : "k",
@@ -169,18 +157,6 @@
           "label" : "OmniWM",
           "type" : "url",
           "value" : "https://omniwm.app"
-        },
-        {
-          "key" : "s",
-          "label" : "SketchyBar",
-          "type" : "url",
-          "value" : "https://felixkratz.github.io/SketchyBar/config/items"
-        },
-        {
-          "key" : "l",
-          "label" : "SBarLua",
-          "type" : "url",
-          "value" : "https://github.com/FelixKratz/SbarLua"
         }
       ],
       "key" : "r",

@@ -93,20 +93,6 @@ alias myalias="echo hello" # This prints hello
 # QSpace
 alias qs="open -a QSpace\ Pro"
 
-# Raycast
-alias rao="open -a Raycast" # Open Raycast
-
-# SketchyBar
-alias sb="sketchybar"
-alias sbc="code $XDG_CONFIG_HOME/sketchybar/"
-alias sbk="pkill -f sketchybar"
-alias sbo="sketchybar"
-alias sbq="sketchybar --query"
-alias sbr="sketchybar --reload"
-alias sbrs="brew services restart sketchybar"
-alias sbs="brew services start sketchybar"
-alias sbst="brew services stop sketchybar"
-
 # SSH
 alias vm23042="ssh -i ~/.ssh/vm23042 sully@vm23042.sully-group.fr"
 
