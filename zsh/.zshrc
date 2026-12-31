@@ -40,6 +40,9 @@ export HISTFILE="$XDG_DATA_HOME/.zhistory"    # History filepath
 
 antigen apply
 
+# Move and select with modifiers + arrows
+source $ZDOTDIR/selection.zsh
+
 # # Load P10K theme
 # source $XDG_CONFIG_HOME/powerlevel10k/powerlevel10k.zsh-theme
 
