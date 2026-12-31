@@ -239,3 +239,19 @@ for key, bundleId in APPS do
         setList(if #windows > 1 then listText(bundleId, windows, current) else nil)
     end, { label = "Open " .. bundleId, reads = { "windows", "details" } })
 end
+
+-- OmniWM leaves Firefox's picture-in-picture window alone, but not Firefox Nightly's.
+-- So it floats, and follows its display from workspace to workspace.
+local PIP_APP, PIP_TITLE = "org.mozilla.nightly", "Picture-in-Picture"
+
+omniwm.rule{ bundleId = PIP_APP, titleRegex = "^" .. PIP_TITLE .. "$", layout = "float" }
+
+omniwm.on("workspace.active", function(event: ConfigWorkspaceEvent)
+    local isShown: { [string]: boolean? } = {}
+    for _, workspace in assert(event.workspaces) do isShown[workspace.name] = workspace.visible end
+    for _, window in assert(event.windows) do
+        if window.bundleId == PIP_APP and window.title == PIP_TITLE and not isShown[window.workspace] then
+            omniwm.dispatch("window", "move-to-workspace", window.id, { display = assert(window.monitor) })
+        end
+    end
+end, { reads = { "windows", "workspaces", "details" } })
