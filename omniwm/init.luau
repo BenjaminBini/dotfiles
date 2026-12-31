@@ -180,8 +180,9 @@ local function lastUsed(windows: { ConfigWindowRow }): number
     return position
 end
 
+-- Userchrome Toggle Extended marks Firefox titles with U+180E, which is drawn as a dotted box.
 local function listTitle(window: ConfigWindowRow): string
-    local title = string.gsub(window.title or "", "%c", " ")
+    local title = string.gsub(string.gsub(window.title or "", "\u{180E}", ""), "%c", " ")
     if title == "" then return "Untitled" end
     local cut = utf8.offset(title, MAX_TITLE_LENGTH + 1)
     return if cut then string.sub(title, 1, cut - 1) else title
