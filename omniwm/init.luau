@@ -147,10 +147,13 @@ local APPS = {
 
 -- Caps Lock acts as Hyper by sending F18 (key code 79). OmniWM scripts can't see
 -- it being released, so this script ends when it is.
+-- Caps Lock is remapped to F18 (79), or to Right Control (62) on the keyboards where
+-- Tinycast's secure input compatibility applies.
 local WAIT_FOR_HYPER_RELEASE = [=[
 ObjC.import("CoreGraphics")
 ObjC.bindFunction("CGEventSourceKeyState", ["bool", ["int", "unsigned short"]])
-while ($.CGEventSourceKeyState(1, 79)) delay(0.02)
+const isDown = key => $.CGEventSourceKeyState(1, key)
+while (isDown(79) || isDown(62)) delay(0.02)
 ]=]
 local MAX_TITLE_LENGTH = 60
 
