@@ -8,6 +8,9 @@
 
 _buffer-start() { CURSOR=0 }
 _buffer-end() { CURSOR=$#BUFFER }
+# On the last line, go to its end, like up-line goes to the first line's start.
+_line-down() { if [[ $RBUFFER == *$'\n'* ]]; then zle .down-line; else CURSOR=$#BUFFER; fi }
+zle -N _line-down
 zle -N _buffer-start
 zle -N _buffer-end
 
@@ -72,11 +75,11 @@ _selection-replace() { _selection-remove; zle -U -- "$KEYS" }
   # makes the others accept its suggestion.
   local arrow modifier key widget
   for arrow modifier widget in \
-    A 1 up-line            B 1 down-line \
+    A 1 up-line            B 1 _line-down \
     C 1 forward-char       D 1 backward-char \
-    A 3 up-line            B 3 down-line \
+    A 3 up-line            B 3 _line-down \
     C 3 emacs-forward-word D 3 backward-word \
-    A 5 up-line            B 5 down-line \
+    A 5 up-line            B 5 _line-down \
     C 5 emacs-forward-word D 5 backward-word \
     A 9 _buffer-start      B 9 _buffer-end \
     C 9 end-of-line        D 9 beginning-of-line
