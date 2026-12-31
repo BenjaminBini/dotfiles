@@ -88,11 +88,26 @@ local function showTwoColumns(tree: ConfigDwindleTree, focused: string?)
     })
 end
 
+local function isFullscreen(ctx: ConfigContext): boolean
+    for _, window in assert(ctx.workspaceWindows) do
+        if window.id == ctx.windowId then return window.fullscreen == "omniwm" end
+    end
+    return false
+end
+
 omniwm.keymap.set("Hyper+Space", function(ctx: ConfigContext)
     local tree = ctx.dwindle
     if not tree or #tree.nodes == 0 then return end
-    if #tree.nodes == 1 then showTwoColumns(tree, ctx.windowId) else showOneTile(tree, ctx.windowId) end
-end, { label = "Toggle one tile / two columns", reads = { "dwindle" } })
+    -- OmniWM refuses to rearrange a workspace with a fullscreen window. It already
+    -- looks like one tile, so leave fullscreen and show the columns.
+    local wasFullscreen = isFullscreen(ctx)
+    if wasFullscreen then omniwm.dispatch(omniwm.cmd.toggleFullscreen()) end
+    if #tree.nodes == 1 then
+        showTwoColumns(tree, ctx.windowId)
+    elseif not wasFullscreen then
+        showOneTile(tree, ctx.windowId)
+    end
+end, { label = "Toggle one tile / two columns", reads = { "dwindle", "workspaceWindows" } })
 
 -- OmniWM can't read the cursor position, so ask macOS for the ID of the display
 -- under it. A display includes the top edge of its frame, not the bottom one.
