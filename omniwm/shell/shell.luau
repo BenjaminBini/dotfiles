@@ -4,7 +4,7 @@ return {
             scheme = "vibrant",
             center = {
                 "active-window",
-                "hidden-bar",
+                "calendar",
             },
             leading = {
                 "apple-menu",
@@ -18,15 +18,18 @@ return {
                 "notifications",
                 "volume",
                 "wifi",
-                "battery-details",
                 "control-center",
                 "system-stats",
-                "clock",
             },
             theme = "wallpaper",
             widgets = {
                 omniwm = {
                     iconColor = "#ffffffff",
+                },
+                ["status-item@claude"] = {
+                    bundleID = "com.anthropic.claudefordesktop",
+                    display = "themed",
+                    ordinal = 0.0,
                 },
             },
             priority = {
@@ -58,7 +61,7 @@ return {
                 solidBlackBackground = false,
                 showAccentHighlights = true,
                 showFloatingWindows = true,
-                position = "overlappingMenuBar",
+                position = "bottom",
                 fullWidth = true,
                 windowLevel = "popup",
             },
@@ -74,8 +77,10 @@ return {
         "0A72C9E6-2A5D-487A-B913-9119DC8617A4",
         "17795577-2F95-415B-8EEF-A4D487DAEC46",
         "17E5448C-5C28-49DC-8098-7C154CB6A7A3",
+        "4230C227-FAC9-465F-BB3F-97727977404A",
         "501B4CF3-F501-457F-8C58-C3F6CDC7DCC4",
         "57EB7D32-A757-48F2-8B47-6679BD239D02",
+        "A2C07C16-A0CD-470E-ABBB-5099D289A030",
         "D4383DE7-778D-4E81-9E0C-9200F103B08D",
         "F451B5A1-E8C3-4450-8686-A667F44E1547",
     },

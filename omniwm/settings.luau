@@ -12,8 +12,8 @@ local settings: OmniWMSettings = {
         defaultLayoutType = "dwindle",
         workspaceSwitchWrapAround = true,
         pausePalettePasteDuringSecureInput = true,
-        showSecureInputExplanation = true,
-        tileSettingsWindow = true,
+        showSecureInputExplanation = false,
+        tileSettingsWindow = false,
         slideWorkspaceSwitches = false,
     },
     -- One workspace per monitor.
@@ -109,13 +109,17 @@ local settings: OmniWMSettings = {
         { id = "cycleSizeBackward", binding = "Option+Comma" },
         { id = "resetWindowSecondarySpan", binding = "Control+Option+R" },
         { id = "balanceSizes", binding = "Option+Shift+B" },
-        { id = "raiseAllFloatingWindows", binding = "Option+Shift+R" },
+        { id = "raiseAllFloatingWindows", binding = "Shift+Command+F" },
         { id = "toggleOverview", binding = "Option+Shift+O" },
+        {
+            binding = "Right Command+F",
+            id = "toggleFloatingFocus",
+        },
         { id = "toggleQuakeTerminal", binding = {
                 keyCode = 10,
                 modifiers = 256,
             } },
-        { id = "openCommandPalette", binding = "Control+Option+Space" },
+        { id = "openCommandPalette", binding = "Command+Space" },
         { id = "openMenuAnywhere", binding = "Control+Option+M" },
         { id = "undo", binding = "Option+Command+Z" },
         { id = "redo", binding = "Option+Shift+Command+Z" },
@@ -195,15 +199,22 @@ local settings: OmniWMSettings = {
         },
         inactiveWindowDimming = {
             enabled = false,
+            strength = 0.1,
+            direction = "dark",
         },
         enabled = true,
     },
     workspaceBar = {
         enabled = true,
+        iconOverrides = {
+            ["com.anthropic.claudefordesktop"] = "bundle-resource:electron",
+        },
+        excludedBundleIDs = {
+        },
     },
     statusBar = {
         enabled = true,
-        showLayout = false,
+        showLayout = true,
         showWorkspaceName = true,
         useWorkspaceId = true,
         showAppNames = true,
@@ -257,6 +268,7 @@ local settings: OmniWMSettings = {
             "menu",
         },
         unifiedSearch = true,
+        openExpanded = true,
     },
     quakeTerminal = {
         position = "bottom",
@@ -269,6 +281,15 @@ local settings: OmniWMSettings = {
         backgroundEffect = "glassClear",
         provider = "kitty",
         enabled = true,
+        kitty = {
+            placement = {
+                heightPercent = 50,
+                position = "top",
+                widthPercent = 100,
+            },
+            autoHide = true,
+            opacity = 0.8500000000000001,
+        },
     },
     statusMenu = {
         showControls = true,
@@ -295,7 +316,7 @@ local settings: OmniWMSettings = {
         enabled = true,
     },
     windowSwitcher = {
-        enabled = true,
+        enabled = false,
         showFooter = false,
         order = "lastUsed",
     },
@@ -320,6 +341,27 @@ local settings: OmniWMSettings = {
         windowResizeEnabled = true,
         windowResizeFingerCount = 4,
         mouseMoveModifier = "off",
+    },
+    launcher = {
+        terminal = "kitty",
+        entries = {
+            {
+                arguments = {},
+                command = "",
+                id = "98B88DE9-CDD5-4FE6-A0A2-2A0C88C785C0",
+                interpreter = "",
+                keywords = "",
+                kind = "application",
+                name = "Firefox Nightly",
+                path = "/Applications/Firefox Nightly.app",
+                shell = "defaultShell",
+                shellExecutable = "",
+                terminal = "defaultTerminal",
+                workingDirectory = "",
+            },
+        },
+        appFolders = {
+        },
     },
 }
 
